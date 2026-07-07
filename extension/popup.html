@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Smart Bookmarks</title>
+    <style>
+      body {
+        width: 320px;
+        margin: 0;
+        padding: 16px;
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 14px;
+      }
+      h1 { font-size: 16px; margin: 0 0 12px; }
+      .stat { color: #555; margin-bottom: 12px; }
+      .suggestion { background: #f0f4ff; border-radius: 8px; padding: 10px; }
+      .muted { color: #999; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #1e1e1e; color: #ddd; }
+        .stat { color: #aaa; }
+        .suggestion { background: #2a3350; }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Smart Bookmarks</h1>
+    <div class="stat" id="stats">读取中…</div>
+    <div id="suggestion" class="muted">收藏一个网页试试，AI 会推荐分类。</div>
+    <script type="module" src="/src/popup.ts"></script>
+  </body>
+</html>

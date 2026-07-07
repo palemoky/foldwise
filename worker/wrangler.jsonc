@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "smart-bookmarks-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-01",
+
+  // 国内用户无法访问 workers.dev，生产环境必须走自定义域名。
+  // 填入你的域名后取消注释，并把 workers_dev 改为 false：
+  // "routes": [{ "pattern": "api.example.com", "custom_domain": true }],
+  "workers_dev": true,
+
+  "observability": { "enabled": true },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "smart-bookmarks",
+      "database_id": "9ba5f48a-5347-4808-a93e-2abc05d9ead9",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "a857139757a64db38b9bd500bca4d418"
+    }
+  ],
+
+  // Workers AI：试用用户的免费推理层（10K neurons/天）
+  "ai": { "binding": "AI", "remote": true },
+
+  "vars": {
+    "ENVIRONMENT": "development"
+    // 机密类配置用 `wrangler secret put`，不要写在这里：
+    //   AI_GATEWAY_URL / AI_GATEWAY_TOKEN（M1，AI Gateway BYOK）
+    //   PADDLE_WEBHOOK_SECRET 等（M2）
+  }
+}
