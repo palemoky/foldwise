@@ -30,10 +30,27 @@
   // Workers AI：试用用户的免费推理层（10K neurons/天）
   "ai": { "binding": "AI", "remote": true },
 
+  // 限流：AI 端点按用户 30 次/分钟；认证端点按 IP 5 次/分钟（防验证码轰炸和爆破）
+  "ratelimits": [
+    { "name": "RL_AI", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RL_AUTH", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
+  ],
+
   "vars": {
-    "ENVIRONMENT": "development"
-    // 机密类配置用 `wrangler secret put`，不要写在这里：
-    //   AI_GATEWAY_URL / AI_GATEWAY_TOKEN（M1，AI Gateway BYOK）
+    "ENVIRONMENT": "development",
+    "FREE_SIGNUP_CREDITS": "100",
+    // 发信人地址（配 RESEND_API_KEY 后生效；域名需在 Resend 完成验证）
+    "EMAIL_FROM": "Smart Bookmarks <noreply@example.com>",
+    // Google OAuth Web client ID（留空 = /auth/google 返回 501）
+    "GOOGLE_CLIENT_ID": "",
+    // AI Gateway OpenAI 兼容端点：https://gateway.ai.cloudflare.com/v1/<account_id>/<gateway_id>/compat
+    // 留空 = 付费用户也走 Workers AI
+    "AI_GATEWAY_URL": "",
+    // 按优先级排列的 fallback 链，逗号分隔
+    "GATEWAY_MODELS": "deepseek/deepseek-chat,google-ai-studio/gemini-2.5-flash"
+    // 机密类配置用 `wrangler secret put`（本地开发写 .dev.vars，见 .dev.vars.example）：
+    //   AI_GATEWAY_TOKEN（授权 gateway 的 cf-aig-authorization token）
+    //   RESEND_API_KEY / TURNSTILE_SECRET
     //   PADDLE_WEBHOOK_SECRET 等（M2）
   }
 }

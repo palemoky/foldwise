@@ -5,27 +5,91 @@
     <title>Smart Bookmarks</title>
     <style>
       body {
-        width: 320px;
+        width: 360px;
         margin: 0;
         padding: 16px;
         font-family: system-ui, -apple-system, sans-serif;
         font-size: 14px;
+        color: #222;
       }
-      h1 { font-size: 16px; margin: 0 0 12px; }
-      .stat { color: #555; margin-bottom: 12px; }
-      .suggestion { background: #f0f4ff; border-radius: 8px; padding: 10px; }
-      .muted { color: #999; }
+      h1 { font-size: 16px; margin: 0; }
+      header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+      .badge { background: #eef2ff; color: #4a6cf7; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+      section { margin-bottom: 12px; }
+      input {
+        width: 100%; box-sizing: border-box; padding: 8px; margin-bottom: 8px;
+        border: 1px solid #ccc; border-radius: 6px; font-size: 14px;
+      }
+      button {
+        padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer;
+        background: #4a6cf7; color: white; font-size: 14px;
+      }
+      button.secondary { background: #e5e7eb; color: #333; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      .row { display: flex; gap: 8px; }
+      .row button { flex: 1; }
+      .muted { color: #888; font-size: 13px; }
+      .msg { font-size: 13px; margin-top: 6px; min-height: 16px; }
+      .msg.err { color: #d33; }
+      .suggestion { background: #f0f4ff; border-radius: 8px; padding: 10px; font-size: 13px; }
+      #plan-list {
+        max-height: 240px; overflow-y: auto; border: 1px solid #eee; border-radius: 8px;
+        padding: 8px; font-size: 12px; line-height: 1.7;
+      }
+      #plan-list .move b { color: #4a6cf7; }
+      .hidden { display: none !important; }
       @media (prefers-color-scheme: dark) {
         body { background: #1e1e1e; color: #ddd; }
-        .stat { color: #aaa; }
+        input { background: #2a2a2a; border-color: #444; color: #ddd; }
+        button.secondary { background: #3a3a3a; color: #ddd; }
+        .badge { background: #2a3350; }
         .suggestion { background: #2a3350; }
+        #plan-list { border-color: #333; }
       }
     </style>
   </head>
   <body>
-    <h1>Smart Bookmarks</h1>
-    <div class="stat" id="stats">读取中…</div>
-    <div id="suggestion" class="muted">收藏一个网页试试，AI 会推荐分类。</div>
+    <header>
+      <h1>Smart Bookmarks</h1>
+      <span class="badge hidden" id="credits"></span>
+    </header>
+
+    <section id="login" class="hidden">
+      <input type="email" id="email" placeholder="邮箱" autocomplete="email" />
+      <div class="row">
+        <input type="text" id="code" placeholder="验证码" style="margin-bottom: 0" />
+        <button id="send-code">发送验证码</button>
+      </div>
+      <div class="msg" id="login-msg"></div>
+      <button id="verify" style="width: 100%; margin-top: 8px">登录</button>
+    </section>
+
+    <section id="main" class="hidden">
+      <div class="muted" id="stats">读取中…</div>
+      <div class="msg" id="account"></div>
+
+      <div id="last-suggestion" class="suggestion hidden"></div>
+
+      <section id="organize" style="margin-top: 12px">
+        <button id="organize-btn" style="width: 100%">✨ 一键整理收藏夹</button>
+        <button id="undo-btn" class="secondary hidden" style="width: 100%; margin-top: 8px">↩️ 撤销上次整理</button>
+        <div class="msg" id="organize-msg"></div>
+      </section>
+
+      <section id="preview" class="hidden">
+        <div class="muted" id="plan-summary"></div>
+        <div id="plan-list"></div>
+        <div class="row" style="margin-top: 8px">
+          <button id="apply-btn">应用整理</button>
+          <button id="cancel-btn" class="secondary">放弃</button>
+        </div>
+      </section>
+
+      <div style="margin-top: 12px; text-align: right">
+        <a href="#" id="logout" class="muted">退出登录</a>
+      </div>
+    </section>
+
     <script type="module" src="/src/popup.ts"></script>
   </body>
 </html>

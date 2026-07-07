@@ -128,15 +128,29 @@ POST /pay/checkout         POST /pay/webhook/:provider  POST /redeem
 最终用 `@cf/meta/llama-3.1-8b-instruct-fp8`（2.7s 返回）。8B 模型分类质量一般
 （会把不匹配的书签硬塞进现有文件夹而不是建议新建）→ M1 的 prompt 调优 + 付费模型要解决。
 
-### M1 — MVP：分类推荐 + 一键整理（2–3 周）
-- [ ] AI Gateway 建 gateway，BYOK 接入 DeepSeek + Gemini Flash，fallback 链
-- [ ] `POST /classify`：标题 + URL + 文件夹树 → 推荐文件夹（含新建文件夹建议）
-- [ ] 收藏时弹出推荐 UI，一键采纳
-- [ ] `POST /organize/preview`：全量整理方案生成（大收藏夹分批调模型）
-- [ ] 插件端整理预览 diff UI + 应用 + 撤销快照
-- [ ] 登录：Google OAuth + 邮箱验证码（Cloudflare Email/Resend 发信）
-- [ ] 免费额度 100 次 + Turnstile + Rate Limiting binding
-- [ ] 试用用户走 Workers AI（llama-3.1-8b），效果验收：分类采纳率抽样 ≥ 70%
+### M1 — MVP：分类推荐 + 一键整理（2–3 周）代码完成 2026-07-08
+- [x] GatewayProvider：AI Gateway compat 端点 + 模型 fallback 链（代码就绪，控制台建 gateway + BYOK 见下方遗留）
+- [x] `POST /classify`：认证 + 扣积分（1/次，失败自动退款）→ 推荐文件夹（含新建建议）
+- [x] 收藏时通知推荐分类 +「采纳」按钮一键移动（chrome.notifications）
+- [x] `POST /organize/preview`：50 条/批分模型调用，tempId 重映射合并方案，过滤模型幻觉 id；按 1 积分/10 条扣费
+- [x] 插件端整理预览 diff（旧路径→新路径）+ 应用（快照旧位置）+ 撤销（移回 + 清理空文件夹）
+- [x] 登录：邮箱验证码（Resend 未配置时 dev 回显码）；Google OAuth 后端就绪（tokeninfo 校验，client ID 待配）
+- [x] 免费额度 100 积分（注册奖励入流水）+ Turnstile 校验（secret 未配置时跳过）+ Rate Limiting binding（AI 30/min/用户，认证 5/min/IP，本地实测 429 生效）
+- [ ] 效果验收：分类采纳率抽样 ≥ 70%（需真实使用数据）
+- [ ] 浏览器手动验证插件全流程（登录→收藏建议→一键整理→撤销）
+
+**M1 E2E 实测（本地 wrangler dev + curl 全通）**：发码→登录→注册送 100 → classify 扣 1 →
+organize/preview 12 条书签扣 2（模型正确聚出「技术参考」新文件夹并把 6 条技术书签归入）→
+apply → 重复 apply 409 → revert → 余额 97 ✅。积分扣减用条件 INSERT 原子防透支，
+webhook 幂等靠 orders(provider, provider_order_id) 唯一索引。
+
+**M1 遗留（需要控制台/账号操作，代码已留好口子）**：
+1. AI Gateway：控制台建 authenticated gateway → BYOK 存 DeepSeek/Gemini key →
+   `AI_GATEWAY_URL` 填 compat 端点、`wrangler secret put AI_GATEWAY_TOKEN`
+2. Resend 注册 + 域名验证 → `RESEND_API_KEY` + `EMAIL_FROM`
+3. Turnstile 建 site → `TURNSTILE_SECRET`（插件端 widget M2 一起做）
+4. Google Cloud 建 OAuth client → `GOOGLE_CLIENT_ID` + 插件 manifest 加 oauth2 段 + identity 权限
+5. wrangler.jsonc 填自定义域名 route 后 `wrangler deploy`
 
 ### M2 — 付费闭环（1–2 周）
 - [ ] 积分流水账 + `GET /me/credits`
