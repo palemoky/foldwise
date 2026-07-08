@@ -6,8 +6,8 @@
 
   // 国内用户无法访问 workers.dev，生产环境必须走自定义域名。
   // 填入你的域名后取消注释，并把 workers_dev 改为 false：
-  // "routes": [{ "pattern": "api.example.com", "custom_domain": true }],
-  "workers_dev": true,
+  "routes": [{ "pattern": "smart-bookmarks.palemoky.com", "custom_domain": true }],
+  "workers_dev": false,
 
   "observability": { "enabled": true },
 
@@ -36,9 +36,17 @@
     { "name": "RL_AUTH", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
   ],
 
+  // 落地页 + 隐私政策等静态页面，与 API 同域（上架商店需要隐私政策 URL）
+  "assets": { "directory": "public" },
+
   "vars": {
     "ENVIRONMENT": "development",
     "FREE_SIGNUP_CREDITS": "100",
+    // Paddle：sandbox | live；PRICE_MAP 是 sku id → Paddle price id 的 JSON（后台建 price 后填）
+    "PADDLE_ENV": "sandbox",
+    "PADDLE_PRICE_MAP": "",
+    // 国内用户购买兑换码的商品页（爱发电/面包多），留空则插件端隐藏购买入口
+    "BUY_CODES_URL": "",
     // 发信人地址（配 RESEND_API_KEY 后生效；域名需在 Resend 完成验证）
     "EMAIL_FROM": "Smart Bookmarks <noreply@example.com>",
     // Google OAuth Web client ID（留空 = /auth/google 返回 501）

@@ -152,13 +152,25 @@ webhook 幂等靠 orders(provider, provider_order_id) 唯一索引。
 4. Google Cloud 建 OAuth client → `GOOGLE_CLIENT_ID` + 插件 manifest 加 oauth2 段 + identity 权限
 5. wrangler.jsonc 填自定义域名 route 后 `wrangler deploy`
 
-### M2 — 付费闭环（1–2 周）
-- [ ] 积分流水账 + `GET /me/credits`
-- [ ] 兑换码：生成（CLI 脚本）、`POST /redeem`、防爆破限流
-- [ ] Paddle 或 Lemon Squeezy 接入（二选一，webhook 验签 → 入账）
-- [ ] 插件内充值/兑换入口 + 余额展示
-- [ ] 上架 Chrome Web Store + Edge 加载项商店（国内可访问）
-- [ ] 隐私政策页 + 落地页（挂自定义域名，Cloudflare Pages/Workers Assets）
+### M2 — 付费闭环（1–2 周）代码完成 2026-07-08
+- [x] 积分流水账 + `GET /me/credits`（M1 已完成）
+- [x] 兑换码：`npm -w worker run codes:gen -- --count N --credits N --batch <批次> [--remote]`
+      生成 Crockford Base32 卡密（SB-XXXXX-XXXXX）写入 D1；`POST /redeem` 原子占用
+      （UPDATE … WHERE redeemed_by IS NULL）防并发双兑，按用户 5 次/分钟防爆破
+- [x] Paddle Billing 接入（选 Paddle 而非 Lemon Squeezy：LS 被 Stripe 收购后新商户注册受限）：
+      服务端建 transaction 返回收银台链接；webhook HMAC-SHA256 验签 + 5 分钟时间窗 +
+      pending→paid 状态跃迁幂等。E2E 实测：正确签名入账、重放不双记、篡改签名 400 ✅
+- [x] 插件内充值/兑换入口：兑换码输入框 + 按地区显示充值档位（Paddle 未配置自动隐藏）+
+      国内「购买兑换码」链接（BUY_CODES_URL）
+- [ ] 上架 Chrome Web Store + Edge 加载项商店（需开发者账号，见 §8）
+- [x] 隐私政策页（/privacy）+ 落地页（/）：Workers Assets 与 API 同域同 Worker
+
+**M2 遗留（需要账号操作）**：
+1. Paddle 注册（sandbox 联调 → live）：建 4 个 price 对应 SKU → `PADDLE_PRICE_MAP` 填
+   JSON 映射、`wrangler secret put PADDLE_API_KEY / PADDLE_WEBHOOK_SECRET`、
+   后台配 default payment link、webhook 指向 https://<域名>/pay/webhook/paddle
+2. 爱发电/面包多上架兑换码商品 → `BUY_CODES_URL` 填商品页
+3. 上架流程：CWS $5 注册 + Edge Partner Center；截图/宣传素材；落地页「安装」按钮换真实商店链接
 
 ### M3 — 站内收藏夹：Bilibili（2 周，见 §6）
 - [ ] host permission `api.bilibili.com`，用用户 cookie 调收藏夹 API（列出/新建/移动）

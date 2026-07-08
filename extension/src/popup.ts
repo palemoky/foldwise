@@ -58,12 +58,83 @@ $('logout').addEventListener('click', async (e) => {
 
 // ---- 账户与统计 ----
 
+let userRegion: 'cn' | 'intl' = 'cn';
+
 async function refreshAccount() {
-  const me = await api<{ user: { email: string | null }; balance: number; paid: boolean }>('/me');
+  const me = await api<{ user: { email: string | null; region: 'cn' | 'intl' }; balance: number; paid: boolean }>('/me');
+  userRegion = me.user.region;
   $('credits').textContent = `${me.balance} 积分`;
   show('credits', true);
   setMsg('account', `${me.user.email ?? '已登录'}${me.paid ? '' : '（试用）'}`);
 }
+
+// ---- 充值 / 兑换 ----
+
+interface Sku {
+  id: string;
+  credits: number;
+  label: string;
+  region: 'cn' | 'intl';
+}
+
+async function renderBilling() {
+  const box = $('recharge-btns');
+  box.innerHTML = '';
+  try {
+    const { skus, checkoutAvailable, buyCodesUrl } = await api<{
+      skus: Sku[];
+      checkoutAvailable: boolean;
+      buyCodesUrl: string | null;
+    }>('/skus');
+
+    if (userRegion === 'cn' && buyCodesUrl) {
+      const a = document.createElement('a');
+      a.href = buyCodesUrl;
+      a.target = '_blank';
+      a.textContent = '购买兑换码 →';
+      a.className = 'muted';
+      box.append(a);
+    }
+    if (checkoutAvailable) {
+      for (const sku of skus.filter((s) => s.region === userRegion)) {
+        const btn = document.createElement('button');
+        btn.className = 'secondary';
+        btn.textContent = sku.label;
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          try {
+            const { payUrl } = await api<{ payUrl: string }>('/pay/checkout', { skuId: sku.id });
+            await chrome.tabs.create({ url: payUrl });
+          } catch (err) {
+            setMsg('billing-msg', err instanceof ApiError ? err.message : '创建订单失败', true);
+          } finally {
+            btn.disabled = false;
+          }
+        });
+        box.append(btn);
+      }
+    }
+  } catch {
+    // /skus 拉不到不影响其他功能
+  }
+}
+
+$('redeem-btn').addEventListener('click', async () => {
+  const code = $<HTMLInputElement>('redeem-code').value.trim();
+  if (!code) return setMsg('billing-msg', '请输入兑换码', true);
+  const btn = $<HTMLButtonElement>('redeem-btn');
+  btn.disabled = true;
+  try {
+    const res = await api<{ credits: number; balance: number }>('/redeem', { code });
+    $<HTMLInputElement>('redeem-code').value = '';
+    setMsg('billing-msg', `兑换成功 +${res.credits} 积分，余额 ${res.balance}`);
+    await refreshAccount();
+  } catch (err) {
+    setMsg('billing-msg', err instanceof ApiError ? err.message : '兑换失败', true);
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 async function refreshStats() {
   const tree = await chrome.bookmarks.getTree();
@@ -217,6 +288,7 @@ async function init() {
     setMsg('account', '无法连接服务器', true);
   }
   await renderLastSuggestion();
+  await renderBilling();
   const { undoSnapshot } = await chrome.storage.local.get('undoSnapshot');
   show('undo-btn', !!undoSnapshot);
 }

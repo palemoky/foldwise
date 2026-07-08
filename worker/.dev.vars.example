@@ -12,3 +12,8 @@ RESEND_API_KEY=
 # Turnstile 服务端 secret（控制台创建 site 后生成）
 # 未配置时跳过人机校验（仅限本地开发）
 TURNSTILE_SECRET=
+
+# Paddle（https://paddle.com，个人可注册；先用 sandbox 联调）
+# API key：Developer Tools → Authentication；Webhook secret：Notifications → 创建 webhook 后生成
+PADDLE_API_KEY=
+PADDLE_WEBHOOK_SECRET=

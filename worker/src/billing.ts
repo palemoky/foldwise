@@ -1,3 +1,20 @@
+/** 充值档位。国内档低价（卡密无手续费），海外档抬价（Paddle 抽 5%+$0.50） */
+export interface Sku {
+  id: string;
+  credits: number;
+  amountCents: number;
+  currency: 'CNY' | 'USD';
+  region: 'cn' | 'intl';
+  label: string;
+}
+
+export const SKUS: Sku[] = [
+  { id: 'cn-49', credits: 600, amountCents: 490, currency: 'CNY', region: 'cn', label: '¥4.9 · 600 积分' },
+  { id: 'cn-99', credits: 1500, amountCents: 990, currency: 'CNY', region: 'cn', label: '¥9.9 · 1500 积分' },
+  { id: 'intl-299', credits: 600, amountCents: 299, currency: 'USD', region: 'intl', label: '$2.99 · 600 credits' },
+  { id: 'intl-499', credits: 1500, amountCents: 499, currency: 'USD', region: 'intl', label: '$4.99 · 1500 credits' },
+];
+
 /** 计费规则集中在这里，改价只动这一处 */
 export const PRICING = {
   classify: 1,
