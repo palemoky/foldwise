@@ -11,7 +11,7 @@
     "codes:gen": "node scripts/gen-codes.mjs"
   },
   "dependencies": {
-    "hono": "^4"
+    "hono": "^4.13.5"
   },
   "devDependencies": {
     "typescript": "^5",
