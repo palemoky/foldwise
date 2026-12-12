@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BiliError, createBiliClient, isTestFolder } from '../src/bilibili/api';
+import {
+  BiliError,
+  createBiliClient,
+  intersectScopes,
+  isTestFolder,
+  selectedScope,
+  testScope,
+  type BiliWriteScope,
+} from '../src/bilibili/api';
 
 type Call = { url: string; init?: RequestInit };
 
@@ -190,6 +198,7 @@ function writeSetup(opts: {
   noCsrf?: boolean;
   postResponse?: (path: string) => unknown;
   ownedFolderIds?: number[];
+  scope?: BiliWriteScope;
 }) {
   const calls: Call[] = [];
   const sleeps: number[] = [];
@@ -215,6 +224,7 @@ function writeSetup(opts: {
   };
   if (opts.dryRun !== undefined) deps.dryRun = opts.dryRun;
   if (opts.ownedFolderIds) deps.ownedFolderIds = opts.ownedFolderIds;
+  if (opts.scope) deps.scope = opts.scope;
   if (!opts.noCsrf) deps.getCsrf = async () => ('csrf' in opts ? opts.csrf : CSRF);
   const client = createBiliClient(deps);
   const posts = () => calls.filter((c) => c.init?.method === 'POST');
@@ -419,12 +429,135 @@ describe('写操作：保护（都不发 POST）', () => {
   });
 });
 
+describe('写操作：selectedScope', () => {
+  const A: Folder = { id: 11, title: '学习', media_count: 3, attr: 2 };
+  const B: Folder = { id: 12, title: '做饭', media_count: 0, attr: 2 };
+  const C: Folder = { id: 13, title: '没勾选的', media_count: 5, attr: 2 };
+  const NEW: Folder = { id: 900, title: '音乐', media_count: 0, attr: 2 };
+  const one = [{ id: 1, type: 2 }];
+  const setupSel = (extra: Partial<Parameters<typeof writeSetup>[0]> = {}) =>
+    writeSetup({ dryRun: false, folders: [A, B, C], scope: selectedScope([11, 12]), ...extra });
+
+  it('勾选的收藏夹之间可以移动，名字不需要带 [test]', async () => {
+    const s = setupSel();
+    await s.client.moveItems(MID, 11, 12, one);
+    await s.client.moveItems(MID, 12, 11, one);
+    expect(s.posts()).toHaveLength(2);
+  });
+  it('未勾选的作为源或目标都被拒绝，不发 POST，错误信息带 reason', async () => {
+    for (const [src, dst] of [
+      [13, 12],
+      [11, 13],
+    ]) {
+      const s = setupSel();
+      const err = await s.client.moveItems(MID, src, dst, one).catch((e) => e);
+      expect(err).toBeInstanceOf(BiliError);
+      expect(err.message).toContain('不在这次勾选的收藏夹里');
+      expect(s.posts()).toHaveLength(0);
+      expect(s.writes).toHaveLength(0);
+    }
+  });
+  it('名字不带 [test] 也能新建；空白名字拒绝', async () => {
+    const s = setupSel();
+    expect(await s.client.createFolder('音乐')).toEqual({ id: 900 });
+    expect(await s.client.createFolder('  ').catch((e) => e)).toBeInstanceOf(BiliError);
+    expect(s.posts()).toHaveLength(1);
+  });
+  it('本实例新建的收藏夹可以作为移动目标，清空后可以删', async () => {
+    const s = setupSel();
+    const { id } = await s.client.createFolder('音乐');
+    s.setFolders([A, B, C, { ...NEW, media_count: 0 }]);
+    await s.client.moveItems(MID, 11, id!, one);
+    await s.client.moveItems(MID, id!, 12, one);
+    await s.client.deleteFolder(MID, id!);
+    expect(s.posts().map((p) => new URL(p.url).pathname)).toEqual([
+      '/x/v3/fav/folder/add',
+      '/x/v3/fav/resource/move',
+      '/x/v3/fav/resource/move',
+      '/x/v3/fav/folder/del',
+    ]);
+  });
+  it('ownedFolderIds 里的可以删；勾选了但不是我们建的不能删', async () => {
+    const s = setupSel({ folders: [A, B, C, NEW], ownedFolderIds: [900] });
+    await s.client.deleteFolder(MID, 900);
+    expect(await s.client.deleteFolder(MID, 12).catch((e) => e)).toBeInstanceOf(BiliError);
+    expect(s.posts()).toHaveLength(1);
+  });
+  it('ownedFolderIds 不放宽其余保护：非空、不在列表里都拒绝', async () => {
+    const a = setupSel({ folders: [A, { ...NEW, media_count: 1 }], ownedFolderIds: [900] });
+    expect(await a.client.deleteFolder(MID, 900).catch((e) => e)).toBeInstanceOf(BiliError);
+    const b = setupSel({ folders: [A], ownedFolderIds: [900] });
+    expect(await b.client.deleteFolder(MID, 900).catch((e) => e)).toBeInstanceOf(BiliError);
+    for (const s of [a, b]) expect(s.posts()).toHaveLength(0);
+  });
+  it('构造后再改传入的集合不影响范围', async () => {
+    const ids = new Set([11, 12]);
+    const s = writeSetup({ dryRun: false, folders: [A, B, C], scope: selectedScope(ids) });
+    ids.add(13);
+    expect(await s.client.moveItems(MID, 11, 13, one).catch((e) => e)).toBeInstanceOf(BiliError);
+    expect(s.posts()).toHaveLength(0);
+  });
+  it('dry-run 下保护照样执行', async () => {
+    const s = setupSel({ dryRun: true });
+    expect(await s.client.moveItems(MID, 11, 13, one).catch((e) => e)).toBeInstanceOf(BiliError);
+    expect(s.writes).toHaveLength(0);
+    await s.client.moveItems(MID, 11, 12, one);
+    expect(s.writes.map((w) => [w.path, w.dryRun])).toEqual([['/x/v3/fav/resource/move', true]]);
+    expect(s.posts()).toHaveLength(0);
+  });
+});
+
+describe('写操作：intersectScopes', () => {
+  const scope = intersectScopes(selectedScope([11, 13]), testScope);
+  const one = [{ id: 1, type: 2 }];
+
+  it('勾选并且带 [test] 才能移动', async () => {
+    const ok = writeSetup({ dryRun: false, folders: [TEST_A, TEST_B, REAL], scope: intersectScopes(selectedScope([11, 12]), testScope) });
+    await ok.client.moveItems(MID, 11, 12, one);
+    expect(ok.posts()).toHaveLength(1);
+    // 13 勾选了但不带 [test]；12 带 [test] 但没勾选
+    for (const [src, dst] of [
+      [11, 13],
+      [11, 12],
+    ]) {
+      const s = writeSetup({ dryRun: false, folders: [TEST_A, TEST_B, REAL], scope });
+      expect(await s.client.moveItems(MID, src, dst, one).catch((e) => e)).toBeInstanceOf(BiliError);
+      expect(s.posts()).toHaveLength(0);
+    }
+  });
+  it('新建的名字两边都要满足', async () => {
+    const s = writeSetup({ dryRun: false, scope });
+    expect(await s.client.createFolder('学习').catch((e) => e)).toBeInstanceOf(BiliError);
+    expect(await s.client.createFolder(' ').catch((e) => e)).toBeInstanceOf(BiliError);
+    expect(s.posts()).toHaveLength(0);
+    expect(await s.client.createFolder('[test] 学习')).toEqual({ id: 900 });
+  });
+  it('我们新建的也要带 [test] 才能删', async () => {
+    const s = writeSetup({ dryRun: false, scope, ownedFolderIds: [900] });
+    s.setFolders([{ ...NEW_TEMP, title: '摸底临时' }]);
+    expect(await s.client.deleteFolder(MID, 900).catch((e) => e)).toBeInstanceOf(BiliError);
+    s.setFolders([NEW_TEMP]);
+    await s.client.deleteFolder(MID, 900);
+    expect(s.posts()).toHaveLength(1);
+  });
+});
+
+describe('写操作：默认 scope 是 testScope', () => {
+  it('不传 scope 时我们新建的收藏夹也要带 [test]（createdByUs 不放宽）', async () => {
+    const s = writeSetup({ dryRun: false, folders: [TEST_A, { ...NEW_TEMP, title: '摸底临时' }], ownedFolderIds: [900] });
+    expect(await s.client.moveItems(MID, 11, 900, [{ id: 1, type: 2 }]).catch((e) => e)).toBeInstanceOf(BiliError);
+    expect(s.posts()).toHaveLength(0);
+  });
+});
+
 describe('写操作：csrf 与错误', () => {
   it('非 dry-run 取不到 csrf 时抛错且不发 POST', async () => {
     for (const s of [writeSetup({ dryRun: false, noCsrf: true }), writeSetup({ dryRun: false, csrf: '' })]) {
       const err = await s.client.createFolder('[test] x').catch((e) => e);
       expect(err).toBeInstanceOf(BiliError);
       expect(err.message).toContain('csrf');
+      // csrf 是在 B 站标签页里读的，跟 cookies 权限无关
+      expect(err.message).not.toContain('cookies 权限');
       expect(s.posts()).toHaveLength(0);
       expect(s.writes).toHaveLength(0);
     }

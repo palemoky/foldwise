@@ -1,17 +1,11 @@
 // Bilibili 写操作摸底：验证写请求能否发出，以及移走再移回后收藏夹内顺序是否改变。
-// 从插件页面直接发的写请求返回过 412，所以默认改为在用户已打开的 bilibili.com 标签页里发（不改写任何请求头）。
+// 从插件页面直接发的写请求返回过 412，所以所有请求都在用户已打开的 bilibili.com 标签页里发（不改写任何请求头）。
 // 报告里不放 mid、用户名、csrf、cookie，也不列非 [test] 收藏夹的标题；mid 只在内存里用来调接口。
 import { BiliError, createBiliClient, isTestFolder, type BiliFolder, type BiliItem } from '../bilibili/api';
 import { BILI_ORIGINS, createTabFetch, findBiliTab, readCsrfInTab } from '../bilibili/transport';
 
 const TEMP_TITLE = '[test] 摸底临时';
 const TEMP_ID_PLACEHOLDER = '<新建后得到的 id>';
-
-type Transport = 'tab' | 'direct';
-const TRANSPORT_LABEL: Record<Transport, string> = {
-  tab: '在 bilibili.com 标签页里发',
-  direct: '从插件页面直接发',
-};
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = (text: string) => ($('biliw-status').textContent = text);
@@ -33,11 +27,6 @@ function formatParams(params: Record<string, string>): string {
 function positionOf(ids: number[], id: number): string {
   const i = ids.indexOf(id);
   return i < 0 ? '不在第 1 页' : `第 ${i + 1} 条`;
-}
-
-async function getCsrfByCookies(): Promise<string | undefined> {
-  const c = await chrome.cookies.get({ url: 'https://www.bilibili.com', name: 'bili_jct' });
-  return c?.value || undefined;
 }
 
 interface Ctx {
@@ -227,21 +216,17 @@ async function cleanup(ctx: Ctx): Promise<void> {
   for (const m of manual) lines.push(`- ${m}`);
 }
 
-async function collect(lines: string[], flush: () => void, dryRun: boolean, transport: Transport): Promise<void> {
-  let getCsrf = getCsrfByCookies;
-  let fetchImpl: typeof fetch | undefined;
-  if (transport === 'tab') {
-    const tab = await findBiliTab();
-    if (!tab) {
-      lines.push('没有打开的 B 站页面（bilibili.com 的任何页面都行），请先打开一个（保持登录）再运行');
-      return;
-    }
-    const { tabId } = tab;
-    lines.push(`请求从这个页面发出：${tab.host}`);
-    // 读和写（包括收尾）都走这个标签页，避免同一次摸底里混用两种发送方式
-    fetchImpl = createTabFetch(tabId);
-    getCsrf = () => readCsrfInTab(tabId);
+async function collect(lines: string[], flush: () => void, dryRun: boolean): Promise<void> {
+  const tab = await findBiliTab();
+  if (!tab) {
+    lines.push('没有打开的 B 站页面（bilibili.com 的任何页面都行），请先打开一个（保持登录）再运行');
+    return;
   }
+  const { tabId } = tab;
+  lines.push(`请求从这个页面发出：${tab.host}`);
+  // 读和写（包括收尾）都走这个标签页
+  const fetchImpl = createTabFetch(tabId);
+  const getCsrf = () => readCsrfInTab(tabId);
 
   // 单独探一次 cookie：dry-run 时客户端不会调 getCsrf，但提前知道能不能取到对真跑有用
   try {
@@ -282,16 +267,15 @@ async function collect(lines: string[], flush: () => void, dryRun: boolean, tran
 $('biliw-run').addEventListener('click', () => {
   const btn = $<HTMLButtonElement>('biliw-run');
   const dryRun = !$<HTMLInputElement>('biliw-real').checked;
-  const transport: Transport = $<HTMLSelectElement>('biliw-transport').value === 'direct' ? 'direct' : 'tab';
   // 必须在用户手势内同步发起，前面不能有 await
   const granted = chrome.permissions.request({
-    permissions: [transport === 'tab' ? 'scripting' : 'cookies'],
+    permissions: ['scripting'],
     origins: BILI_ORIGINS,
   });
   btn.disabled = true;
   const lines = [
     'Bilibili 写操作摸底',
-    `发送方式：${TRANSPORT_LABEL[transport]}`,
+    '发送方式：在 bilibili.com 标签页里发',
     `日期：${new Date().toISOString()}`,
     `UA：${navigator.userAgent}`,
     `模式：${dryRun ? 'dry-run（不发任何写请求）' : '真实执行写操作'}`,
@@ -303,11 +287,11 @@ $('biliw-run').addEventListener('click', () => {
   void (async () => {
     try {
       if (!(await granted)) {
-        lines.push(`用户拒绝了 ${transport === 'tab' ? 'scripting' : 'cookies'} 或 bilibili.com 的访问权限，已停止。`);
+        lines.push('用户拒绝了 scripting 或 bilibili.com 的访问权限，已停止。');
         return;
       }
       status('运行中…');
-      await collect(lines, flush, dryRun, transport);
+      await collect(lines, flush, dryRun);
     } catch (e) {
       lines.push(`出错：${describeError(e)}`);
     } finally {

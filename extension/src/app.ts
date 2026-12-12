@@ -75,6 +75,8 @@ document.addEventListener('visibilitychange', () => {
 // ---- 生成方案 ----
 
 let running = false;
+/** 来源切换（app-bili.ts）据此判断书签这边是否有操作在进行 */
+export const isBookmarkRunning = () => running;
 let abortController: AbortController | null = null;
 let currentPlan: { jobId: string; plan: OrganizePlan } | null = null;
 let folderPathCache = new Map<string, string>();

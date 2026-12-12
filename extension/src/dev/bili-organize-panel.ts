@@ -1,25 +1,27 @@
 // Bilibili 整理（调试页，只限 [test] 收藏夹）：读 [test] 收藏夹 → 免费引擎生成方案 → 预览 → 应用 / 撤销。
 // 所有 B 站请求在用户打开的 bilibili.com 标签页里发（插件页面直接发的写请求会被 412 拦下）。
 // 报告里不放 mid、用户名、csrf、cookie；mid 只在内存里用来调接口。
+// 应用和撤销复用 bilibili/flow.ts（和正式整理页同一套写锁、快照检查和撤销范围），策略固定用 devPolicy。
 import { createEngines } from '../ai/engines';
-import { fallbacksOf, organizeWith, planEngines } from '../ai/resolve';
+import { fallbacksOf, organizeWith } from '../ai/resolve';
 import { getSettings } from '../ai/settings';
 import { ENGINE_LABELS } from '../ai/types';
-import { BiliError, createBiliClient, isTestFolder } from '../bilibili/api';
+import { BiliError, createBiliClient } from '../bilibili/api';
 import {
-  applyBiliPlan,
-  BiliApplyError,
-  loadLibrary,
-  toBiliPlan,
-  toOrganizeInput,
-  undoBiliPlan,
-  type BiliPlan,
-  type BiliUndoSnapshot,
-} from '../bilibili/organize';
-import { BILI_ORIGINS, createTabFetch, findBiliTab, readCsrfInTab } from '../bilibili/transport';
+  applyPreparedPlan,
+  chromeUndoStore,
+  devPolicy,
+  freeEngineOrder,
+  undoLastBiliPlan,
+  withoutCloud,
+  type BiliConnection,
+  type BiliFlowDeps,
+  type PreparedBiliPlan,
+} from '../bilibili/flow';
+import { loadLibrary, toBiliPlan, toOrganizeInput } from '../bilibili/organize';
+import { requestBiliAccess, withBiliLock } from '../bilibili/session';
+import { createTabFetch, findBiliTab, readCsrfInTab } from '../bilibili/transport';
 
-/** 和书签的 undoSnapshot、adoptUndo 分开，互不覆盖 */
-const UNDO_KEY = 'biliUndo';
 const ORDER_NOTE = '撤销会把视频移回原收藏夹，但会排到最前，不恢复原来的顺序';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -29,17 +31,30 @@ const BUTTONS = ['bilio-plan', 'bilio-apply', 'bilio-undo'];
 const engines = createEngines();
 
 /** 生成后、应用前的方案。一个方案只能应用一次，点「应用」时立刻清空 */
-let current: { plan: BiliPlan; jobId: string } | null = null;
+let current: PreparedBiliPlan | null = null;
 
 function describeError(e: unknown): string {
   if (e instanceof BiliError) return `${e.message}（code=${e.code ?? '无'}，status=${e.status ?? '无'}）`;
   return e instanceof Error ? e.message : String(e);
 }
 
-const stripTest = (title: string) => title.split('[test]').join('').trim();
-const addTest = (name: string) => `[test] ${name}`;
-
 type Client = ReturnType<typeof createBiliClient>;
+
+/** 调试页不替用户开标签页：要求已经开着一个 B 站页面，用完也不关它 */
+function tabDeps(lines: string[]): BiliFlowDeps {
+  const connect = async (): Promise<BiliConnection> => {
+    const tab = await findBiliTab();
+    if (!tab) throw new Error('没有打开的 B 站页面（bilibili.com 的任何页面都行），请先打开一个（保持登录）再运行，已停止。');
+    lines.push(`请求从这个页面发出：${tab.host}`);
+    const { tabId } = tab;
+    return {
+      client: (options) =>
+        createBiliClient({ ...options, fetch: createTabFetch(tabId), getCsrf: () => readCsrfInTab(tabId) }),
+      close: async () => {},
+    };
+  };
+  return { connect, store: chromeUndoStore, lock: withBiliLock };
+}
 
 /** 找到 bilibili.com 标签页并建客户端；没有标签页或未登录时写明原因返回 undefined */
 async function connect(
@@ -68,9 +83,8 @@ async function connect(
 }
 
 async function generate(lines: string[], flush: () => void): Promise<void> {
-  // 红线 6：调试页只用免费引擎。去掉积分档后作为确认范围传入，运行时要用到积分档会被拒绝
-  const { order } = await planEngines(engines);
-  const free = order.filter((id) => id !== 'cloud');
+  // 红线 6：调试页只用免费引擎。积分档换成不可用的引擎，免费的顺序作为确认范围传入
+  const free = await freeEngineOrder(engines);
   if (free.length === 0) {
     lines.push('没有可用的免费引擎（本地模型或自己的 Key），已停止');
     return;
@@ -82,7 +96,7 @@ async function generate(lines: string[], flush: () => void): Promise<void> {
   lines.push('登录状态：已登录');
   flush();
 
-  const lib = await loadLibrary(conn.client, conn.mid, isTestFolder);
+  const lib = await loadLibrary(conn.client, conn.mid, devPolicy.listable);
   lines.push(`读到 ${lib.folders.length} 个 [test] 收藏夹、${lib.videos.length} 个视频`);
   flush();
   if (lib.videos.length === 0) {
@@ -91,10 +105,10 @@ async function generate(lines: string[], flush: () => void): Promise<void> {
   }
 
   status('模型生成中…');
-  const input = toOrganizeInput(lib, stripTest);
+  const input = toOrganizeInput(lib, devPolicy.displayTitle);
   let result: Awaited<ReturnType<typeof organizeWith>>;
   try {
-    result = await organizeWith(engines, input, { onProgress: (d, t) => status(`模型生成中…（${d}/${t} 批）`) }, free);
+    result = await organizeWith(withoutCloud(engines), input, { onProgress: (d, t) => status(`模型生成中…（${d}/${t} 批）`) }, free);
   } catch (e) {
     for (const f of fallbacksOf(e)) lines.push(`${ENGINE_LABELS[f.engineId]}失败：${f.error}`);
     throw e;
@@ -109,7 +123,7 @@ async function generate(lines: string[], flush: () => void): Promise<void> {
     '',
   );
 
-  const { plan, dropped } = toBiliPlan(result.value, lib, addTest);
+  const { plan, dropped } = toBiliPlan(result.value, lib, devPolicy.newFolderTitle);
   const folderTitle = new Map(lib.folders.map((f) => [f.id, f.title]));
   const createTitle = new Map(plan.createFolders.map((c) => [c.tempId, c.title]));
   const targetTitle = (t: number | string) =>
@@ -129,60 +143,75 @@ async function generate(lines: string[], flush: () => void): Promise<void> {
     lines.push('', '方案里没有要移动的视频，不需要应用。');
     return;
   }
-  current = { plan, jobId: `bili-${crypto.randomUUID()}` };
+  current = {
+    plan,
+    jobId: `bili-${crypto.randomUUID()}`,
+    mid: conn.mid,
+    selectedIds: lib.folders.map((f) => f.id),
+  };
   lines.push('', '要执行请勾选「真的应用」后点「应用」。');
 }
 
-async function apply(lines: string[], flush: () => void, picked: { plan: BiliPlan; jobId: string }): Promise<void> {
-  // 已有快照说明上一次还没撤销干净；覆盖它会丢掉上次新建的收藏夹的记录，之后就没法再自动删了
-  const { [UNDO_KEY]: existing } = await chrome.storage.local.get(UNDO_KEY);
-  if (existing) {
-    lines.push('上一次的撤销记录还在（还没撤销，或撤销时有没处理完的项）。请先点「撤销上一次」，再重新生成方案。');
-    lines.push('没有执行任何写操作。');
-    return;
-  }
-  const conn = await connect(lines, { dryRun: false });
-  if (!conn) return;
-  lines.push('登录状态：已登录', '开始写入…');
+async function apply(lines: string[], flush: () => void, picked: PreparedBiliPlan): Promise<void> {
+  lines.push('开始写入…');
   flush();
-
-  const persist = (s: BiliUndoSnapshot) => chrome.storage.local.set({ [UNDO_KEY]: s });
-  try {
-    const { snapshot, skipped } = await applyBiliPlan(conn.client, conn.mid, picked.jobId, picked.plan, persist);
-    lines.push(`完成：新建 ${snapshot.createdFolderIds.length} 个收藏夹，移动 ${snapshot.moves.length} 个视频。`);
-    if (skipped.length) {
-      lines.push('', `跳过（${skipped.length} 条）：`);
-      for (const s of skipped) lines.push(`- ${s}`);
-    }
-    lines.push('', `需要还原时点「撤销上一次」。${ORDER_NOTE}`);
-  } catch (e) {
-    const done = e instanceof BiliApplyError ? `（失败前已记录 ${e.snapshot.moves.length} 条移动）` : '';
-    lines.push(`应用中途失败${done}：${describeError(e instanceof BiliApplyError ? (e.cause ?? e) : e)}`);
-    lines.push('已经发生的写入记在撤销快照里，可以点「撤销上一次」还原。');
+  const r = await applyPreparedPlan(tabDeps(lines), devPolicy, picked);
+  switch (r.kind) {
+    case 'busy':
+      lines.push('另一个页面正在整理 B 站收藏夹，没有执行任何写操作。');
+      return;
+    case 'pending-undo':
+      // 覆盖它会丢掉上次新建的收藏夹的记录，之后就没法再自动删了
+      lines.push('上一次的撤销记录还在（还没撤销，或撤销时有没处理完的项）。请先点「撤销上一次」，再重新生成方案。');
+      lines.push('没有执行任何写操作。');
+      return;
+    case 'account-changed':
+      lines.push('登录的账号和生成方案时不同，没有执行任何写操作。请重新生成方案。');
+      return;
+    case 'done':
+      lines.push(`完成：新建 ${r.created} 个收藏夹，移动 ${r.moved} 个视频。`);
+      if (r.skipped.length) {
+        lines.push('', `跳过（${r.skipped.length} 条）：`);
+        for (const s of r.skipped) lines.push(`- ${s}`);
+      }
+      lines.push('', `需要还原时点「撤销上一次」。${ORDER_NOTE}`);
+      return;
+    case 'failed':
+      lines.push(`应用中途失败：${r.error}`);
+      lines.push(
+        r.undo === 'available'
+          ? '已经发生的写入记在撤销快照里，可以点「撤销上一次」还原。'
+          : r.undo === 'unknown'
+            ? '读不到撤销快照，可能已经移动了一部分；刷新页面后如果「撤销上一次」能用，可以撤销。'
+            : '撤销快照没有存下，应当没有发生写入。',
+      );
   }
 }
 
 async function undo(lines: string[], flush: () => void): Promise<void> {
-  const { [UNDO_KEY]: snapshot } = (await chrome.storage.local.get(UNDO_KEY)) as { [UNDO_KEY]?: BiliUndoSnapshot };
-  if (!snapshot) {
-    lines.push('没有可以撤销的 Bilibili 整理记录。');
-    return;
-  }
   // 撤销会把视频移回去，之前生成的方案里记的「视频现在在哪个收藏夹」就过时了，不能再应用
   current = null;
-  const conn = await connect(lines, { dryRun: false, ownedFolderIds: snapshot.createdFolderIds });
-  if (!conn) return;
-  lines.push('登录状态：已登录', `开始撤销（快照里有 ${snapshot.moves.length} 条移动、${snapshot.createdFolderIds.length} 个新建收藏夹）…`);
+  lines.push('开始撤销…');
   flush();
-
-  const { leftover } = await undoBiliPlan(conn.client, conn.mid, snapshot);
-  if (leftover.length === 0) {
-    await chrome.storage.local.remove(UNDO_KEY);
-    lines.push('撤销完成。', ORDER_NOTE);
-    return;
+  const r = await undoLastBiliPlan(tabDeps(lines), devPolicy);
+  switch (r.kind) {
+    case 'busy':
+      lines.push('另一个页面正在整理 B 站收藏夹，没有执行任何写操作。');
+      return;
+    case 'nothing':
+      lines.push('没有可以撤销的 Bilibili 整理记录。');
+      return;
+    case 'account-changed':
+      lines.push('当前登录的 B 站账号和上次整理时不是同一个，请换回原来的账号再撤销。没有执行任何写操作。');
+      return;
+    case 'done':
+      if (r.leftover.length === 0) {
+        lines.push('撤销完成。', ORDER_NOTE);
+        return;
+      }
+      lines.push('撤销完成，但有以下项没做成，需要手动处理（撤销记录已保留，处理后可以再点一次「撤销上一次」）：');
+      for (const l of r.leftover) lines.push(`- ${l}`);
   }
-  lines.push('撤销完成，但有以下项没做成，需要手动处理（撤销记录已保留，处理后可以再点一次「撤销上一次」）：');
-  for (const l of leftover) lines.push(`- ${l}`);
 }
 
 /** 统一处理按钮禁用、输出和异常 */
@@ -210,7 +239,7 @@ function run(title: string, task: (lines: string[], flush: () => void) => Promis
 }
 
 /** 必须在用户手势内同步发起，前面不能有 await */
-const requestAccess = () => chrome.permissions.request({ permissions: ['scripting'], origins: BILI_ORIGINS });
+const requestAccess = requestBiliAccess;
 
 $('bilio-plan').addEventListener('click', () => {
   const granted = requestAccess();
