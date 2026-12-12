@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-release/
 .wrangler/
 .dev.vars
 *.local

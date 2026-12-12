@@ -4,7 +4,7 @@
 
 ## 目录
 
-- `extension/`：插件，TypeScript + Vite，产物在 `extension/dist`
+- `extension/`：插件，TypeScript + Vite。调试构建在 `extension/dist`（隔离 profile 加载的就是它），正式构建在 `extension/dist-release`
 - `worker/`：后端，Cloudflare Workers + Hono + D1，只服务「账户积分」这一档
 - `shared/`：插件和后端共用的类型、prompt、方案校验
 - `fixtures/`：测试用书签数据

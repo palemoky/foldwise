@@ -13,13 +13,9 @@ npm test
 npm run build
 ```
 
-如果隔离的 Chrome 正在加载 `extension/dist` 做调试，`npm run build` 会把它换成不带调试页的正式构建。这种时候改用：
+`npm run build` 是正式构建，输出到 `extension/dist-release`；隔离的 Chrome 加载的是 `extension/dist`（调试构建，`npm run dev:ext` 或 `npm run build:dev` 生成），两者互不覆盖。
 
-```sh
-(cd extension && npx vite build --outDir "$TMPDIR/sb-verify-dist" --emptyOutDir)
-```
-
-正式构建的产物里不应该出现调试代码：在产物目录里搜 `dev:spike` 和任意一条 fixture 标题，应该搜不到。
+正式构建的产物里不应该出现调试代码：在 `extension/dist-release` 里搜 `dev:spike` 和任意一条 fixture 标题，应该搜不到。
 
 ## 2. 按改动类型追加的检查
 

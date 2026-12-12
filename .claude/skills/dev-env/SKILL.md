@@ -10,7 +10,7 @@ description: 启动 smart-bookmarks 的隔离调试环境（插件 watch 构建�
 ## 启动
 
 1. 插件 watch 构建（后台运行，保持开着）：`npm run dev:ext`
-   - 这是 development 模式的构建，产物里带调试页 `dev.html`。`npm run build` 是正式构建，不带调试页，会覆盖同一个 `extension/dist`，调试期间不要跑它；只想验证能否打包时加 `--outDir` 指到临时目录。
+   - 这是 development 模式的构建，产物里带调试页 `dev.html`。`npm run build` 是正式构建，不带调试页，输出到 `extension/dist-release`，不会动 `extension/dist`。隔离 profile 里只加载 `extension/dist`：正式构建的 B 站整理没有 `[test]` 限制，不要把 `dist-release` 加载进这个 profile，除非用户明确要在测试账号上验证正式构建。
 2. 隔离的 Chrome：`npm run dev:chrome`
    - 首次需要用户在 `chrome://extensions` 打开「开发者模式」，点「加载已解压的扩展程序」，选 `extension/dist`。这一步只能由用户来点，之后这个 profile 会记住。
    - 代码改动后 watch 会重新构建，但 Chrome 不会自动重载：请用户在 `chrome://extensions` 点插件卡片上的刷新按钮。改了 `manifest.json` 或 `background.ts` 时必须刷新。

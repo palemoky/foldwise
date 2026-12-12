@@ -36,7 +36,7 @@ child.unref();
 
 console.log(`浏览器：${bin}`);
 console.log(`profile：${profileDir}`);
-if (!existsSync(distDir)) console.log('提示：extension/dist 还不存在，先运行 npm run dev:ext 或 npm run build');
+if (!existsSync(distDir)) console.log('提示：extension/dist 还不存在，先运行 npm run dev:ext 或 npm run build:dev');
 if (firstRun) {
   console.log('\n首次使用：在打开的 chrome://extensions 页面');
   console.log('  1. 打开右上角「开发者模式」');
