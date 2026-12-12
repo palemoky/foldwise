@@ -2,6 +2,7 @@
   "name": "smart-bookmarks",
   "private": true,
   "workspaces": [
+    "shared",
     "worker",
     "extension"
   ],
@@ -9,13 +10,19 @@
     "dev:worker": "npm -w worker run dev",
     "dev:ext": "npm -w extension run dev",
     "build": "npm -w extension run build && npm -w worker run check",
-    "typecheck": "npm -w worker run check && npm -w extension run check",
-    "migrate:local": "npm -w worker run migrate:local"
+    "typecheck": "npm -w shared run check && npm -w worker run check && npm -w extension run check",
+    "migrate:local": "npm -w worker run migrate:local",
+    "dev:chrome": "node scripts/dev-chrome.mjs",
+    "build:dev": "npm -w extension run build:dev",
+    "test": "vitest run"
   },
   "allowScripts": {
     "esbuild@0.25.12": true,
     "esbuild@0.28.1": true,
     "sharp@0.34.5": true,
     "workerd@1.20260701.1": true
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }
