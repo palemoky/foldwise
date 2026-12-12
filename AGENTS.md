@@ -1,6 +1,6 @@
 # Smart Bookmarks
 
-面向普通用户的 AI 收藏夹整理插件（Chrome/Edge，Manifest V3）。计划、决策和进度都在 [docs/PLAN.md](docs/PLAN.md)，动手前先读它的里程碑一节。
+面向普通用户的 AI 收藏夹整理插件（Chrome/Edge，Manifest V3）。动手前先读 [docs/PROGRESS.md](docs/PROGRESS.md)（做到哪了、下一步）；方案和决策的理由在 [docs/PLAN.md](docs/PLAN.md)。
 
 ## 目录
 
@@ -51,7 +51,8 @@ npm run dev:chrome    # 用隔离的 profile 启动 Chrome
 
 ## 进度和提交
 
-- 完成 `docs/PLAN.md` 里的一项，就在同一个提交里把它勾掉。
-- 改了方向或做了取舍，在 PLAN 的「决策记录」表里加一行，写上日期和理由。
+- 完成 `docs/PROGRESS.md` 里的一项，就在同一个提交里把它勾掉；阶段性工作结束时更新它开头的「当前状态」和「下一步」。
+- 改了方向或做了取舍，在 `docs/PLAN.md` 的「决策记录」表里加一行，写上日期和理由。
+- 两个文件不要混：PROGRESS 只记状态和清单，PLAN 只记方案和理由。
 - 提交信息用 Conventional Commits（`feat:`、`fix:`、`docs:`、`test:`、`chore:`）。
 - 只有用户要求时才提交和推送。

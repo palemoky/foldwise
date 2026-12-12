@@ -35,7 +35,7 @@ description: 用带标准答案的 fixture 评估各模型引擎的书签分类�
 
 ## 记录
 
-有决策价值的结论（例如「本地模型在中文 fixture 上命中率 X%，不作为默认引擎」）写进 `docs/PLAN.md` 的决策记录，附日期、Chrome 版本、fixture 名和样本数。原始报告不入库。
+有决策价值的结论（例如「本地模型在中文 fixture 上命中率 X%，不作为默认引擎」）写进 `docs/PLAN.md` 的决策记录；评估数字本身记在 `docs/PROGRESS.md` 的评估记录表里。都要附日期、Chrome 版本、fixture 名和样本数。原始报告不入库。
 
 ## 还没有的
 
