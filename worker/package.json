@@ -4,18 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "check": "wrangler types && tsc --noEmit",
-    "migrate:local": "wrangler d1 migrations apply smart-bookmarks --local",
-    "migrate:remote": "wrangler d1 migrations apply smart-bookmarks --remote",
-    "codes:gen": "node scripts/gen-codes.mjs"
-  },
-  "dependencies": {
-    "hono": "^4",
-    "@sb/shared": "*"
+    "deploy": "wrangler deploy"
   },
   "devDependencies": {
-    "typescript": "^5",
     "wrangler": "^4.114.0"
   }
 }

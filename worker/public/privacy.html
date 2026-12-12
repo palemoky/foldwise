@@ -14,29 +14,24 @@
     <h1>隐私政策 / Privacy Policy</h1>
     <p>最后更新：2026-12-12</p>
 
-    <p>Smart Bookmarks 有三种 AI 引擎，你的数据去向取决于你用的是哪一种。插件的设置页和每次整理结果都会标明当前使用的引擎。</p>
+    <p>Smart Bookmarks 有两种 AI 引擎，你的数据去向取决于用的是哪一种。填写了自己的 API Key 时优先使用它，没有填写时使用 Chrome 本地模型。插件的设置页和每次整理前的页面都会标明这次用的是哪一个。</p>
 
-    <h2>三种引擎的数据去向</h2>
+    <h2>两种引擎的数据去向</h2>
     <ul>
-      <li><strong>Chrome 本地模型</strong>：全部在你的电脑上运行。书签数据<strong>不离开你的设备</strong>，我们收不到任何内容。</li>
       <li><strong>你自己的 API Key</strong>：书签的标题、网址、文件夹名称由插件<strong>直接发送给你填写的那家服务商</strong>，不经过我们的服务器。API Key 只保存在你这台电脑的浏览器里。这些数据之后如何处理，以该服务商的隐私政策为准。</li>
-      <li><strong>账户积分</strong>：书签的标题、网址、文件夹名称发送到我们的服务器，再转发给 AI 模型服务（经 Cloudflare AI Gateway）。只有这种方式需要登录。</li>
+      <li><strong>Chrome 本地模型</strong>：全部在你的电脑上运行。书签数据<strong>不离开你的设备</strong>。</li>
     </ul>
 
     <h2>整理 Bilibili 收藏夹时</h2>
     <ul>
       <li>只有在你主动使用这个功能、并在浏览器弹出的权限提示里同意之后，插件才会访问 bilibili.com。</li>
-      <li>插件只读取<strong>你勾选的那几个收藏夹</strong>：收藏夹名称、视频标题和视频链接。发给 AI 引擎的也只有这三样，去向和上面三种引擎的说明相同。目前这个功能只使用你自己的 API Key 或 Chrome 本地模型，不经过我们的服务器；两者都可用时会优先用你自己的 API Key（本地模型对视频标题的归类不够准），开始前页面上会写明这次用的是哪一个。</li>
+      <li>插件只读取<strong>你勾选的那几个收藏夹</strong>：收藏夹名称、视频标题和视频链接。发给 AI 引擎的也只有这三样，去向和上面两种引擎的说明相同：填了 API Key 时发给你填写的服务商，没填时留在本机的 Chrome 本地模型里，都不经过我们的服务器。开始前页面上会写明这次用的是哪一个。</li>
       <li>对 Bilibili 的请求都在你浏览器里的 B 站页面中发出，使用你已有的登录状态。移动视频和新建收藏夹时，插件会在那个页面里读取 B 站要求随请求附带的防伪令牌（csrf），只用于当次请求，不保存、不上传。除此之外，插件不读取你的 B 站账号、密码或其他 Cookie。</li>
       <li>插件只会新建收藏夹、在你勾选的收藏夹之间移动视频，以及在撤销时删除它自己新建的空收藏夹；不会取消收藏任何视频。</li>
     </ul>
 
     <h2>我们收集什么</h2>
-    <ul>
-      <li><strong>不登录时</strong>：我们不收集任何信息。</li>
-      <li><strong>账户信息</strong>（仅在你登录后）：你的邮箱地址（或 Google 账号标识），用于登录和积分记账。</li>
-      <li><strong>书签元数据</strong>（仅在你使用账户积分引擎时）：书签的<strong>标题、网址、文件夹名称</strong>，用于 AI 分析。</li>
-    </ul>
+    <p>什么都不收集。我们不运营任何接收书签数据的服务器，没有账户体系，不要求注册或登录，也不收集邮箱等任何个人信息。</p>
 
     <h2>我们不收集什么</h2>
     <ul>
@@ -48,16 +43,14 @@
 
     <h2>数据如何处理</h2>
     <ul>
-      <li>使用账户积分引擎时，书签元数据仅在处理请求时发送给 AI 模型服务；生成的整理方案会保存在服务器上，用于记录整理任务的状态。</li>
       <li>用于「撤销」的记录（书签原来的位置）只保存在你的浏览器里。</li>
-      <li>账户与积分数据存储在 Cloudflare 的数据中心（D1）。</li>
-      <li>所有传输均通过 HTTPS 加密。</li>
+      <li>使用你自己的 API Key 时，数据通过 HTTPS 直接发往你填写的服务商。</li>
     </ul>
 
     <h2>你的权利</h2>
-    <p>你可以随时联系我们删除账户及全部关联数据：<a href="mailto:support@example.com">support@example.com</a>（域名启用后更新）。</p>
+    <p>我们没有保存你的数据，所以没有需要删除的账户或记录。卸载插件即可清除保存在浏览器里的全部内容（包括 API Key 和撤销记录）。</p>
 
     <h2>English Summary</h2>
-    <p>Smart Bookmarks offers three AI engines. With Chrome's on-device model, your bookmarks never leave your computer. With your own API key, bookmark metadata (title, URL, folder names) goes directly from the extension to the provider you chose and never passes through our servers; the key is stored only in your browser. With account credits, that same metadata is sent to our server and forwarded to an AI model provider, and we store your email for sign-in. We never read page content or browsing history and never sell your data. Contact us anytime to delete your account and data.</p>
+    <p>Smart Bookmarks offers two AI engines. If you enter your own API key, it is used first: bookmark metadata (title, URL, folder names) goes directly from the extension to the provider you chose and never passes through any server of ours; the key is stored only in your browser. Otherwise Chrome's on-device model is used and your bookmarks never leave your computer. The extension shows which engine is in use. We run no server that receives bookmark data, have no accounts, and collect no information. We never read page content or browsing history. Uninstalling the extension removes everything it stored locally.</p>
   </body>
 </html>

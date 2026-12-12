@@ -9,9 +9,8 @@
   "scripts": {
     "dev:worker": "npm -w worker run dev",
     "dev:ext": "npm -w extension run dev",
-    "build": "npm -w extension run build && npm -w worker run check",
-    "typecheck": "npm -w shared run check && npm -w worker run check && npm -w extension run check",
-    "migrate:local": "npm -w worker run migrate:local",
+    "build": "npm -w extension run build",
+    "typecheck": "npm -w shared run check && npm -w extension run check",
     "dev:chrome": "node scripts/dev-chrome.mjs",
     "build:dev": "npm -w extension run build:dev",
     "test": "vitest run"

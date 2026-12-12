@@ -1,64 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "smart-bookmarks-api",
-  "main": "src/index.ts",
   "compatibility_date": "2026-07-01",
 
-  // 国内用户无法访问 workers.dev，生产环境必须走自定义域名。
-  // 填入你的域名后取消注释，并把 workers_dev 改为 false：
+  // 只托管落地页和隐私政策两个静态页面，没有后端代码。
+  // 国内用户无法访问 workers.dev，所以走自定义域名。
   "routes": [{ "pattern": "smart-bookmarks.palemoky.com", "custom_domain": true }],
   "workers_dev": false,
 
-  "observability": { "enabled": true },
-
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "smart-bookmarks",
-      "database_id": "9ba5f48a-5347-4808-a93e-2abc05d9ead9",
-      "migrations_dir": "migrations"
-    }
-  ],
-
-  "kv_namespaces": [
-    {
-      "binding": "KV",
-      "id": "a857139757a64db38b9bd500bca4d418"
-    }
-  ],
-
-  // Workers AI：试用用户的免费推理层（10K neurons/天）
-  "ai": { "binding": "AI", "remote": true },
-
-  // 限流：AI 端点按用户 30 次/分钟；认证端点按 IP 5 次/分钟（防验证码轰炸和爆破）
-  "ratelimits": [
-    { "name": "RL_AI", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
-    { "name": "RL_AUTH", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
-  ],
-
-  // 落地页 + 隐私政策等静态页面，与 API 同域（上架商店需要隐私政策 URL）
-  "assets": { "directory": "public" },
-
-  "vars": {
-    "ENVIRONMENT": "development",
-    "FREE_SIGNUP_CREDITS": "100",
-    // Paddle：sandbox | live；PRICE_MAP 是 sku id → Paddle price id 的 JSON（后台建 price 后填）
-    "PADDLE_ENV": "sandbox",
-    "PADDLE_PRICE_MAP": "",
-    // 国内用户购买兑换码的商品页（爱发电/面包多），留空则插件端隐藏购买入口
-    "BUY_CODES_URL": "",
-    // 发信人地址（配 RESEND_API_KEY 后生效；域名需在 Resend 完成验证）
-    "EMAIL_FROM": "Smart Bookmarks <noreply@example.com>",
-    // Google OAuth Web client ID（留空 = /auth/google 返回 501）
-    "GOOGLE_CLIENT_ID": "",
-    // AI Gateway OpenAI 兼容端点：https://gateway.ai.cloudflare.com/v1/<account_id>/<gateway_id>/compat
-    // 留空 = 付费用户也走 Workers AI
-    "AI_GATEWAY_URL": "",
-    // 按优先级排列的 fallback 链，逗号分隔
-    "GATEWAY_MODELS": "deepseek/deepseek-chat,google-ai-studio/gemini-2.5-flash"
-    // 机密类配置用 `wrangler secret put`（本地开发写 .dev.vars，见 .dev.vars.example）：
-    //   AI_GATEWAY_TOKEN（授权 gateway 的 cf-aig-authorization token）
-    //   RESEND_API_KEY / TURNSTILE_SECRET
-    //   PADDLE_WEBHOOK_SECRET 等（M2）
-  }
+  "assets": { "directory": "./public" }
 }
