@@ -1,5 +1,4 @@
 import type { PendingSuggestion } from './background';
-import { api, ApiError, getToken, setToken } from './api';
 import { createEngines } from './ai/engines';
 import { planEngines } from './ai/resolve';
 import { ENGINE_LABELS } from './ai/types';
@@ -13,8 +12,6 @@ function setMsg(id: string, text: string, isError = false) {
   el.textContent = text;
   el.className = isError ? 'msg err' : 'msg';
 }
-
-// ---- 主功能：不需要登录 ----
 
 $('open-app').addEventListener('click', () => {
   void chrome.tabs.create({ url: chrome.runtime.getURL('app.html') });
@@ -32,8 +29,8 @@ async function refreshStats() {
 
 async function refreshEngineLine() {
   const { order } = await planEngines(createEngines());
-  if (order.length === 0) setMsg('engine-line', '还没有可用的 AI 引擎，请先到「设置」里选一种', true);
-  else setMsg('engine-line', `当前引擎：${ENGINE_LABELS[order[0]]}${order[0] === 'cloud' ? '（整理时会扣积分）' : ''}`);
+  if (order.length === 0) setMsg('engine-line', '还没有可用的 AI 引擎，请到「设置」里填写 API Key 或下载本地模型', true);
+  else setMsg('engine-line', `当前引擎：${ENGINE_LABELS[order[0]]}`);
 }
 
 async function renderLastSuggestion() {
@@ -94,147 +91,6 @@ async function renderAdoptUndo(text: string, jobId: string) {
   show('last-suggestion', true);
 }
 
-// ---- 登录 ----
-
-$('send-code').addEventListener('click', async () => {
-  const email = $<HTMLInputElement>('email').value.trim();
-  if (!email) return setMsg('login-msg', '请输入邮箱', true);
-  const btn = $<HTMLButtonElement>('send-code');
-  btn.disabled = true;
-  try {
-    const res = await api<{ sent: boolean; devCode?: string }>('/auth/email/code', { email });
-    setMsg('login-msg', '验证码已发送，10 分钟内有效');
-    if (res.devCode) $<HTMLInputElement>('code').value = res.devCode; // 本地开发免查邮箱
-  } catch (err) {
-    setMsg('login-msg', err instanceof ApiError ? err.message : '发送失败，请稍后再试', true);
-  } finally {
-    btn.disabled = false;
-  }
-});
-
-$('verify').addEventListener('click', async () => {
-  const email = $<HTMLInputElement>('email').value.trim();
-  const code = $<HTMLInputElement>('code').value.trim();
-  if (!email || !code) return setMsg('login-msg', '请输入邮箱和验证码', true);
-  try {
-    const { token } = await api<{ token: string }>('/auth/email/verify', { email, code });
-    await setToken(token);
-    await init();
-  } catch (err) {
-    setMsg('login-msg', err instanceof ApiError ? err.message : '登录失败', true);
-  }
-});
-
-$('logout').addEventListener('click', async (e) => {
-  e.preventDefault();
-  await setToken(null);
-  await init();
-});
-
-// ---- 账户 ----
-
-let userRegion: 'cn' | 'intl' = 'cn';
-
-async function refreshAccount() {
-  const me = await api<{ user: { email: string | null; region: 'cn' | 'intl' }; balance: number; paid: boolean }>('/me');
-  userRegion = me.user.region;
-  $('credits').textContent = `${me.balance} 积分`;
-  show('credits', true);
-  setMsg('account', `${me.user.email ?? '已登录'}${me.paid ? '' : '（试用）'}`);
-}
-
-// ---- 充值 / 兑换 ----
-
-interface Sku {
-  id: string;
-  credits: number;
-  label: string;
-  region: 'cn' | 'intl';
-}
-
-async function renderBilling() {
-  const box = $('recharge-btns');
-  box.innerHTML = '';
-  try {
-    const { skus, checkoutAvailable, buyCodesUrl } = await api<{
-      skus: Sku[];
-      checkoutAvailable: boolean;
-      buyCodesUrl: string | null;
-    }>('/skus');
-
-    if (userRegion === 'cn' && buyCodesUrl) {
-      const a = document.createElement('a');
-      a.href = buyCodesUrl;
-      a.target = '_blank';
-      a.textContent = '购买兑换码 →';
-      a.className = 'muted';
-      box.append(a);
-    }
-    if (checkoutAvailable) {
-      for (const sku of skus.filter((s) => s.region === userRegion)) {
-        const btn = document.createElement('button');
-        btn.className = 'secondary';
-        btn.textContent = sku.label;
-        btn.addEventListener('click', async () => {
-          btn.disabled = true;
-          try {
-            const { payUrl } = await api<{ payUrl: string }>('/pay/checkout', { skuId: sku.id });
-            await chrome.tabs.create({ url: payUrl });
-          } catch (err) {
-            setMsg('billing-msg', err instanceof ApiError ? err.message : '创建订单失败', true);
-          } finally {
-            btn.disabled = false;
-          }
-        });
-        box.append(btn);
-      }
-    }
-  } catch {
-    // /skus 拉不到不影响其他功能
-  }
-}
-
-$('redeem-btn').addEventListener('click', async () => {
-  const code = $<HTMLInputElement>('redeem-code').value.trim();
-  if (!code) return setMsg('billing-msg', '请输入兑换码', true);
-  const btn = $<HTMLButtonElement>('redeem-btn');
-  btn.disabled = true;
-  try {
-    const res = await api<{ credits: number; balance: number }>('/redeem', { code });
-    $<HTMLInputElement>('redeem-code').value = '';
-    setMsg('billing-msg', `兑换成功 +${res.credits} 积分，余额 ${res.balance}`);
-    await refreshAccount();
-  } catch (err) {
-    setMsg('billing-msg', err instanceof ApiError ? err.message : '兑换失败', true);
-  } finally {
-    btn.disabled = false;
-  }
-});
-
-// ---- 初始化 ----
-
-/** 账户区：只有用「账户积分」引擎才需要，登录与否不影响上面的主功能 */
-async function initAccount() {
-  const token = await getToken();
-  show('login', !token);
-  show('main', !!token);
-  show('credits', false);
-  if (!token) return;
-  try {
-    await refreshAccount();
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return initAccount(); // 会话过期 → 登录态
-    setMsg('account', '无法连接服务器', true);
-  }
-  await renderBilling();
-}
-
-// 登录、退出之后重新渲染账户区和引擎状态
-async function init() {
-  await initAccount();
-  await refreshEngineLine();
-}
-
 // 仅 dev 构建：调试页入口
 if (import.meta.env.MODE === 'development') {
   const a = document.createElement('a');
@@ -248,4 +104,4 @@ if (import.meta.env.MODE === 'development') {
 
 void refreshStats();
 void renderLastSuggestion();
-void init();
+void refreshEngineLine();

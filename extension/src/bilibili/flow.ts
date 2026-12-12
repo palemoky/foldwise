@@ -1,8 +1,8 @@
 // B 站整理的流程编排：连接 → 列收藏夹 → 生成方案 → 应用 / 撤销。不碰 DOM。
 // B 站客户端、撤销快照的存储、写锁都由调用方注入：正式整理页和调试页各自装配，单测用内存版。
 // 界面、错误信息里不出现 mid、用户名、csrf；mid 只在内存里用来调接口。
-import { organizeWith, planEngines, preferFree, type EngineSet, type Fallback } from '../ai/resolve';
-import type { Engine, EngineId } from '../ai/types';
+import { organizeWith, planEngines, NoEngineError, type EngineSet, type Fallback } from '../ai/resolve';
+import type { EngineId } from '../ai/types';
 import {
   intersectScopes,
   isTestFolder,
@@ -36,7 +36,11 @@ export interface BiliPolicy {
   writeScope(folderIds: Iterable<number>): BiliWriteScope;
   /** 模型给的新收藏夹名 → 实际新建时用的名字 */
   newFolderTitle(name: string): string;
-  /** 发给模型的收藏夹名；返回空的是「待整理的一堆」，不作为候选目标 */
+  /**
+   * 收藏夹作为分类时发给模型的名字；返回空表示它不能当分类，只能是「待整理的一堆」
+   * （正式构建的默认收藏夹、调试构建里只叫「[test]」的）。
+   * 用户还可以把任何一个勾选的收藏夹指定为待整理，见 BiliGenerateOptions.piles
+   */
   displayTitle(f: BiliFolder): string;
   /** 面板上要显示的一行提示 */
   note?: string;
@@ -110,13 +114,6 @@ export class BiliNotLoggedInError extends Error {
   }
 }
 
-export class NoFreeEngineError extends Error {
-  constructor() {
-    super('Bilibili 整理目前只支持 Chrome 本地模型或自己的 API Key');
-    this.name = 'NoFreeEngineError';
-  }
-}
-
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
@@ -146,40 +143,6 @@ async function withConnection<T>(
   } finally {
     await conn.close();
   }
-}
-
-// ---- 引擎（红线 6）----
-
-const NO_CREDITS = 'Bilibili 整理不使用账户积分';
-
-/**
- * 把积分档换成一个永远不可用的引擎：这个入口没有扣费确认，不能有任何路径调到积分档。
- * 光靠 confirmed 过滤也能挡住，但换掉之后连积分档的可用性检测都不会发出
- */
-export function withoutCloud(engines: EngineSet): EngineSet {
-  const refuse = async (): Promise<never> => {
-    throw new Error(NO_CREDITS);
-  };
-  const cloud: Engine = {
-    id: 'cloud',
-    availability: async () => ({ state: 'unavailable', reason: NO_CREDITS }),
-    classify: refuse,
-    organize: refuse,
-  };
-  return { ...engines, cloud };
-}
-
-/**
- * B 站整理在两档免费引擎之间先用自己的 Key，本地模型只作后备（红线 6 的例外，2026-12-12 用户决定）。
- * 实测 Chrome 本地模型按视频标题归类明显不准（标题看不出主题时按字面的某个词归类），
- * 在 prompt 里加规则也没有改善。用户在设置里锁定了某一档时仍然只用那一档
- */
-export const BILI_ENGINE_PREFERENCE: EngineId[] = ['byok', 'local'];
-
-/** B 站整理这次会按什么顺序尝试哪些免费引擎；空数组表示没有可用的免费引擎 */
-export async function freeEngineOrder(engines: EngineSet): Promise<EngineId[]> {
-  const { order } = await planEngines(withoutCloud(engines));
-  return preferFree(order.filter((id) => id !== 'cloud'), BILI_ENGINE_PREFERENCE);
 }
 
 // ---- 步骤 ----
@@ -214,6 +177,12 @@ export interface BiliGenerateResult {
 }
 
 export interface BiliGenerateOptions {
+  /**
+   * 用户指定为「打散重新归类」的收藏夹 id：里面的视频按「还没分类」交给模型，它本身不作为候选目标。
+   * 不指定的话，一个有名字的收藏夹会被当成已有的分类，模型多半认为里面的视频已经放对了、不用动——
+   * 实测正式构建里勾选一个乱糟糟的收藏夹，结果是「无需整理」
+   */
+  piles?: Iterable<number>;
   signal?: AbortSignal;
   onStage?: (stage: 'read' | 'model') => void;
   onProgress?: (done: number, total: number) => void;
@@ -224,7 +193,7 @@ function abortError(signal: AbortSignal): unknown {
 }
 
 /**
- * 读勾选的收藏夹 → 免费引擎生成 → 转成 B 站的操作。读完就关连接，模型那一步不占着 B 站页面。
+ * 读勾选的收藏夹 → 模型生成 → 转成 B 站的操作。读完就关连接，模型那一步不占着 B 站页面。
  * signal 只能中断模型那一步；读取期间取消，会在读完后停下
  */
 export async function generateBiliPlan(
@@ -235,8 +204,9 @@ export async function generateBiliPlan(
   options: BiliGenerateOptions = {},
 ): Promise<BiliGenerateResult> {
   const { signal } = options;
-  const free = await freeEngineOrder(engines);
-  if (free.length === 0) throw new NoFreeEngineError();
+  // 先确认有可用引擎再连 B 站：没有引擎时连上去读一遍收藏夹也是白读
+  const { order, statuses, locked } = await planEngines(engines);
+  if (order.length === 0) throw new NoEngineError(statuses, locked);
   const ids = new Set(selected);
   if (ids.size === 0) throw new Error('请至少勾选一个收藏夹');
 
@@ -255,17 +225,16 @@ export async function generateBiliPlan(
   if (signal?.aborted) throw abortError(signal);
 
   options.onStage?.('model');
-  const result = await organizeWith(
-    withoutCloud(engines),
-    toOrganizeInput(lib, policy.displayTitle),
-    { signal, onProgress: options.onProgress },
-    free,
-    BILI_ENGINE_PREFERENCE,
-  );
+  const pileIds = new Set(options.piles ?? []);
+  const displayTitle = (f: BiliFolder) => (pileIds.has(f.id) ? '' : policy.displayTitle(f));
+  const result = await organizeWith(engines, toOrganizeInput(lib, displayTitle), {
+    signal,
+    onProgress: options.onProgress,
+  });
   const { plan, dropped } = toBiliPlan(result.value, lib, policy.newFolderTitle);
 
   // 待整理的那一堆不是候选目标，但模型仍可能直接给它的 id，或者新建一个和它同名的收藏夹被合并过去
-  const piles = new Map(lib.folders.filter((f) => !policy.displayTitle(f).trim()).map((f) => [f.id, f]));
+  const piles = new Map(lib.folders.filter((f) => !displayTitle(f).trim()).map((f) => [f.id, f]));
   const moves = plan.moves.filter((m) => {
     const pile = typeof m.toFolderId === 'number' ? piles.get(m.toFolderId) : undefined;
     if (pile) dropped.push(`视频「${m.video.title}」：目标是待整理的收藏夹「${pile.title}」，已忽略`);

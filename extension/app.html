@@ -19,7 +19,6 @@
       .engine.picked { font-weight: 600; }
       .tag { border-radius: 999px; padding: 0 8px; font-size: 12px; background: #e5e7eb; color: #555; white-space: nowrap; }
       .tag.ok { background: #dcfce7; color: #166534; }
-      .tag.cost { background: #fef3c7; color: #92400e; }
       #plan-list, #bili-plan-list { max-height: 55vh; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 4px 12px; }
       .move { padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
       .move:last-child { border-bottom: none; }
@@ -56,7 +55,7 @@
     <section class="card">
       <div id="engine-summary"></div>
       <div id="engine-list" style="margin-top: 6px"></div>
-      <div style="margin-top: 6px"><a href="#" id="open-options" class="muted">更改引擎或填写 API Key →</a></div>
+      <div style="margin-top: 6px"><a href="#" id="open-options" class="muted">填写 API Key、下载本地模型或更改引擎 →</a></div>
     </section>
 
     <div id="panel-bookmarks">
@@ -109,7 +108,7 @@
 
       <section id="bili-pick" class="hidden">
         <p class="muted">
-          只会读取和移动勾选的收藏夹里的视频。默认收藏夹被勾选时当作「待整理的一堆」，不会把视频归进去。
+          给每个收藏夹选一种处理方式，没选的不会被读取，也不会被改动。<b>打散重新归类</b>：里面的视频会被分到合适的收藏夹里（没有合适的就新建）。<b>保留为分类</b>：它是一个已经分好的类别，别处的视频可以归进来，里面的视频一般不动。
         </p>
         <div id="bili-folder-list"></div>
         <div class="row" style="margin-top: 8px">

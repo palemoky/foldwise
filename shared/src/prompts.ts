@@ -42,6 +42,8 @@ export function safeHost(url: string): string {
 // 选了上级而不是更具体的子文件夹；该新建时硬塞进沾点边的文件夹；把顶层的书签栏当成目标；
 // 给中文书签起英文文件夹名；新文件夹名太窄（逐条整理时第一条的名字会被后面同类的书签沿用，
 // 结果 Keep、跑步、HIIT 都进了「健身计划」）。
+// 成批整理把所有条目放进同一个新文件夹（2026-12-12，deepseek-flash，B 站 17 个视频、没有现成收藏夹，
+// 全部进了新建的「鬼畜」）：原来的写法是 "create ONE new folder for it"，本意是每个主题一个，容易被读成总共一个。
 // 改 prompt 后用调试页的「命中率评估」和改之前对比（见 prompt-eval skill）。
 export function classifyPrompt(input: ClassifyInput): string {
   return [
@@ -80,7 +82,17 @@ export const CLASSIFY_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-export function organizePrompt(bookmarks: BookmarkMeta[], folderTree: FolderNode[]): string {
+// 视频标题的规则对应的实测错误（2026-12-12，deepseek-flash，B 站 17 个视频）：
+// 「一位粉丝想看到自己奔跑的样子」「2008年北京奥运会开幕式」都被放进新建的「知识科普」——
+// 标题看不出主题、或者没有同类的视频时，模型把它们塞进了最宽泛的那个分类。
+const VAGUE_TITLE_RULES = [
+  '- The items are VIDEOS. Many video titles are jokes, quotes or teasers that do not reveal the topic.',
+  '  Move a video only when its title clearly shows it belongs in that folder.',
+  '  A folder being broad is not a reason to put a video in it: when you are not sure, or the video is',
+  '  the only one of its kind, leave it out of "moves". Leaving several videos unmoved is expected and fine.',
+];
+
+export function organizePrompt(bookmarks: BookmarkMeta[], folderTree: FolderNode[], vagueTitles = false): string {
   // 每条书签带上它现在所在的文件夹：模型不知道现状就无从判断「该不该动」
   const pathById = new Map(candidateFolders(folderTree).map((f) => [f.id, f.path]));
   const items = bookmarks
@@ -94,9 +106,16 @@ export function organizePrompt(bookmarks: BookmarkMeta[], folderTree: FolderNode
     '- If the bookmark is already in its best folder, leave it out of "moves".',
     '- "(unsorted)" bookmarks have no folder yet: move each one into the folder for its topic.',
     '- If no folder is about a bookmark\'s topic, do NOT put it in a loosely related folder.',
-    '  When 2 or more bookmarks share such a topic, create ONE new folder for it and move them there;',
+    '  Group such bookmarks by topic and create one new folder PER TOPIC (each holding 2 or more bookmarks);',
     '  a single bookmark with no matching folder stays where it is.',
+    '- Different topics get different folders. Never put unrelated bookmarks into one catch-all folder:',
+    '  if a new folder would hold most of the bookmarks, split it into narrower topics.',
+    // 没有任何现成文件夹时，上面几条都以「先找现有文件夹」为前提，模型容易只建一个文件夹了事
+    ...(candidateFolders(folderTree).length === 0
+      ? ['- There are no folders yet: sort the bookmarks into several new topic folders.']
+      : []),
     '- New folder titles are short and in the dominant language of the bookmarks. At most 5 new folders.',
+    ...(vagueTitles ? VAGUE_TITLE_RULES : []),
     'Reply with ONLY a JSON object:',
     '{"createFolders": [{"tempId": "t1", "title": "..."}],',
     ' "moves": [{"bookmarkId": "<id>", "toFolderId": "<folder id from the list, or a tempId>"}]}',

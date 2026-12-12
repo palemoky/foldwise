@@ -1,7 +1,6 @@
 import type { Suggestion } from '@sb/shared';
 import { createEngines } from './ai/engines';
 import { classifyWith, NoEngineError } from './ai/resolve';
-import { getSettings } from './ai/settings';
 import type { EngineId } from './ai/types';
 import { adoptSuggestion, extractFolderTree } from './bookmarks';
 import { probe, runCases } from './dev/spike-core';
@@ -19,7 +18,7 @@ export interface PendingSuggestion {
 const engines = createEngines();
 
 // 收藏时实时推荐分类：通知形式展示，「采纳」按钮一键移动。
-// 不要求登录：按 本地模型 → 自己的 Key → 账户积分 取第一个可用的引擎
+// 和整理页用同一套引擎选择（自己的 Key → 本地模型）；没有可用引擎时不推荐
 // 导入书签时 onCreated 会被连续触发几百次，不能每条都去调模型。
 // 标记存在 session storage 里：service worker 可能在导入过程中被回收重启
 const IMPORTING_KEY = 'importing';
@@ -32,14 +31,11 @@ chrome.bookmarks.onCreated.addListener(async (id, bookmark) => {
 
   try {
     const tree = await chrome.bookmarks.getTree();
-    // 自动推荐没有逐次确认，所以默认不用积分档；用户在设置页明确打开后才用，并在通知里标明扣费
-    const { autoClassifyWithCredits } = await getSettings();
-    const { value: suggestion, engineId } = await classifyWith(
-      engines,
-      { title: bookmark.title, url: bookmark.url, folderTree: extractFolderTree(tree) },
-      undefined,
-      autoClassifyWithCredits ? undefined : ['cloud'],
-    );
+    const { value: suggestion, engineId } = await classifyWith(engines, {
+      title: bookmark.title,
+      url: bookmark.url,
+      folderTree: extractFolderTree(tree),
+    });
     if (!suggestion.folderId && !suggestion.newFolderName) return; // 模型没给出可用的目标
     // 已经在建议的文件夹里就不打扰了
     if (suggestion.folderId && suggestion.folderId === bookmark.parentId) return;
@@ -55,7 +51,7 @@ chrome.bookmarks.onCreated.addListener(async (id, bookmark) => {
       type: 'basic',
       iconUrl: 'icon128.png',
       title: 'Smart Bookmarks 分类建议',
-      message: `「${bookmark.title}」建议归入 ${target}${engineId === 'cloud' ? '（本次推荐已扣 1 积分）' : ''}`,
+      message: `「${bookmark.title}」建议归入 ${target}`,
       contextMessage: suggestion.reason,
       buttons: [{ title: '采纳' }],
     });

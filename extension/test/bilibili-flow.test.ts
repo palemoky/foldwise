@@ -1,7 +1,7 @@
 import { candidateFolders } from '@sb/shared';
 import type { OrganizeInput, OrganizePlan } from '@sb/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EngineSet } from '../src/ai/resolve';
+import { NoEngineError, type EngineSet } from '../src/ai/resolve';
 import type { Availability, Engine, EngineId } from '../src/ai/types';
 import { createBiliClient } from '../src/bilibili/api';
 import {
@@ -9,10 +9,8 @@ import {
   biliAccountTag,
   BiliNotLoggedInError,
   devPolicy,
-  freeEngineOrder,
   generateBiliPlan,
   listSelectableFolders,
-  NoFreeEngineError,
   productionPolicy,
   undoLastBiliPlan,
   type BiliFlowDeps,
@@ -72,7 +70,7 @@ function setup(
 type Planner = (input: OrganizeInput) => OrganizePlan;
 
 function fakeEngines(ready: EngineId[], planner: Planner = () => ({ createFolders: [], moves: [] })) {
-  const calls: Record<EngineId, number> = { local: 0, byok: 0, cloud: 0 };
+  const calls: Record<EngineId, number> = { byok: 0, local: 0 };
   const inputs: OrganizeInput[] = [];
   const make = (id: EngineId): Engine => ({
     id,
@@ -85,7 +83,7 @@ function fakeEngines(ready: EngineId[], planner: Planner = () => ({ createFolder
       return planner(input);
     },
   });
-  const engines: EngineSet = { local: make('local'), byok: make('byok'), cloud: make('cloud') };
+  const engines: EngineSet = { byok: make('byok'), local: make('local') };
   return { engines, calls, inputs };
 }
 
@@ -513,54 +511,109 @@ describe('调试策略', () => {
   });
 });
 
-describe('引擎（红线 6）', () => {
+describe('用户指定「打散重新归类」的收藏夹（piles）', () => {
+  const folders = (): FakeHttpFolder[] => [
+    { id: 2, title: '乱七八糟', items: vids(100, 3) },
+    { id: 3, title: '学习', items: vids(500, 2) },
+  ];
+
+  it('不指定时：有名字的收藏夹是一个分类，里面的视频显示为已经在这个分类里', async () => {
+    const { deps } = setup(folders());
+    const { engines, inputs } = fakeEngines(['byok']);
+    await generateBiliPlan(deps, productionPolicy, engines, [2, 3]);
+    expect(candidateFolders(inputs[0].folderTree).map((f) => f.id)).toEqual(['2', '3']);
+  });
+
+  it('指定后：它不是候选目标，其余选中的收藏夹仍是分类；移进它的方案被丢弃', async () => {
+    const { deps } = setup(folders());
+    // 模型把 100 移进「学习」，又想把 500 塞回被打散的那个收藏夹
+    const { engines, inputs } = fakeEngines(['byok'], assignBy((id) => (id === 100 ? '3' : id === 500 ? '2' : undefined)));
+    const { prepared, dropped } = await generateBiliPlan(deps, productionPolicy, engines, [2, 3], { piles: [2] });
+    expect(candidateFolders(inputs[0].folderTree).map((f) => f.id)).toEqual(['3']);
+    expect(prepared.plan.moves.map((m) => [m.video.id, m.toFolderId])).toEqual([[100, 3]]);
+    expect(dropped.some((d) => d.includes('乱七八糟'))).toBe(true);
+  });
+
+  it('只选了一个收藏夹并打散：没有现成的分类，视频进新建的收藏夹；应用后撤销恢复原状', async () => {
+    const { server, deps } = setup(folders());
+    const before = server.contents();
+    const { engines, inputs } = fakeEngines(
+      ['byok'],
+      assignBy(() => 'n1', [{ tempId: 'n1', title: '音乐', parentId: 'bili-root' }]),
+    );
+    const { prepared } = await generateBiliPlan(deps, productionPolicy, engines, [2], { piles: [2] });
+    expect(candidateFolders(inputs[0].folderTree)).toEqual([]);
+    expect(prepared.plan.moves).toHaveLength(3);
+    expect(await applyPreparedPlan(deps, productionPolicy, prepared)).toMatchObject({ kind: 'done', created: 1, moved: 3 });
+    // 没选的收藏夹不受影响
+    expect(server.contents()[3]).toEqual(before[3]);
+    expect(await undoLastBiliPlan(deps, productionPolicy)).toEqual({ kind: 'done', leftover: [] });
+    expect(server.contents()).toEqual(before);
+  });
+});
+
+describe('引擎', () => {
   const folders = (): FakeHttpFolder[] => [{ id: 2, title: '学习', items: vids(100, 2) }];
 
-  it('只有积分档可用时：没有免费引擎，不连接、不调模型', async () => {
+  it('两档都不可用时抛 NoEngineError，不连接、不调模型', async () => {
     const { stats, deps } = setup(folders());
-    const { engines, calls } = fakeEngines(['cloud']);
-    expect(await freeEngineOrder(engines)).toEqual([]);
-    await expect(generateBiliPlan(deps, productionPolicy, engines, [2])).rejects.toBeInstanceOf(NoFreeEngineError);
-    expect(calls).toEqual({ local: 0, byok: 0, cloud: 0 });
+    const { engines, calls } = fakeEngines([]);
+    await expect(generateBiliPlan(deps, productionPolicy, engines, [2])).rejects.toBeInstanceOf(NoEngineError);
+    expect(calls).toEqual({ byok: 0, local: 0 });
     expect(stats.connects).toBe(0);
   });
 
-  it('设置里锁定积分档时同样拒绝', async () => {
-    settings = { engine: 'cloud' };
+  it('两档都可用时先用自己的 Key，本地模型不被调用', async () => {
     const { deps } = setup(folders());
-    const { engines, calls } = fakeEngines(['local', 'byok', 'cloud']);
-    await expect(generateBiliPlan(deps, productionPolicy, engines, [2])).rejects.toBeInstanceOf(NoFreeEngineError);
-    expect(calls.cloud).toBe(0);
-  });
-
-  it('有免费引擎时只用免费引擎，积分档从不被调用', async () => {
-    const { deps } = setup(folders());
-    const { engines, calls } = fakeEngines(['byok', 'cloud'], assignBy(() => undefined));
-    expect(await freeEngineOrder(engines)).toEqual(['byok']);
+    const { engines, calls } = fakeEngines(['local', 'byok'], assignBy(() => undefined));
     const r = await generateBiliPlan(deps, productionPolicy, engines, [2]);
     expect(r.engineId).toBe('byok');
-    expect(calls.cloud).toBe(0);
+    expect(r.fallbacks).toEqual([]);
+    expect(calls).toEqual({ byok: 1, local: 0 });
   });
 
-  it('两档免费引擎都可用时先用自己的 Key，本地模型不被调用', async () => {
+  it('只有本地模型可用时用本地模型', async () => {
     const { deps } = setup(folders());
-    const { engines, calls } = fakeEngines(['local', 'byok', 'cloud'], assignBy(() => undefined));
-    expect(await freeEngineOrder(engines)).toEqual(['byok', 'local']);
+    const { engines, calls } = fakeEngines(['local'], assignBy(() => undefined));
     const r = await generateBiliPlan(deps, productionPolicy, engines, [2]);
-    expect(r.engineId).toBe('byok');
-    expect(calls).toEqual({ local: 0, byok: 1, cloud: 0 });
+    expect(r.engineId).toBe('local');
+    expect(calls).toEqual({ byok: 0, local: 1 });
   });
 
-  it('只有本地模型可用时用本地模型；设置里锁定本地模型时也只用它', async () => {
+  it('自己的 Key 失败时降到本地模型，并记入 fallbacks', async () => {
     const { deps } = setup(folders());
-    const only = fakeEngines(['local'], assignBy(() => undefined));
-    expect((await generateBiliPlan(deps, productionPolicy, only.engines, [2])).engineId).toBe('local');
+    const { engines, calls } = fakeEngines(['local', 'byok'], assignBy(() => undefined));
+    engines.byok.organize = async () => {
+      calls.byok++;
+      throw new Error('Key 余额不足');
+    };
+    const r = await generateBiliPlan(deps, productionPolicy, engines, [2]);
+    expect(r.engineId).toBe('local');
+    expect(r.fallbacks).toEqual([{ engineId: 'byok', error: 'Key 余额不足' }]);
+    expect(calls).toEqual({ byok: 1, local: 1 });
+  });
 
+  it('设置里锁定本地模型时只用它；锁定的那一档不可用时抛 NoEngineError', async () => {
+    const { deps, stats } = setup(folders());
     settings = { engine: 'local' };
     const both = fakeEngines(['local', 'byok'], assignBy(() => undefined));
-    expect(await freeEngineOrder(both.engines)).toEqual(['local']);
     expect((await generateBiliPlan(deps, productionPolicy, both.engines, [2])).engineId).toBe('local');
     expect(both.calls.byok).toBe(0);
+
+    const connectsBefore = stats.connects;
+    const onlyByok = fakeEngines(['byok']);
+    await expect(generateBiliPlan(deps, productionPolicy, onlyByok.engines, [2])).rejects.toBeInstanceOf(NoEngineError);
+    expect(onlyByok.calls.byok).toBe(0);
+    // 没有可用引擎时不该去连 B 站
+    expect(stats.connects).toBe(connectsBefore);
+  });
+
+  it('旧设置里的 engine: cloud 当作自动', async () => {
+    settings = { engine: 'cloud' };
+    const { deps } = setup(folders());
+    const { engines, calls } = fakeEngines(['local', 'byok'], assignBy(() => undefined));
+    expect((await generateBiliPlan(deps, productionPolicy, engines, [2])).engineId).toBe('byok');
+    expect(calls.local).toBe(0);
   });
 
   it('没有可整理的视频时不调模型', async () => {

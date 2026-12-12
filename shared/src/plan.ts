@@ -68,7 +68,7 @@ export async function runOrganize(
   for (let i = 0; i < total; i++) {
     options.signal?.throwIfAborted();
     const batch = input.bookmarks.slice(i * batchSize, (i + 1) * batchSize);
-    const text = await chat(organizePrompt(batch, input.folderTree), {
+    const text = await chat(organizePrompt(batch, input.folderTree, input.vagueTitles), {
       maxTokens: 3000,
       schema: ORGANIZE_SCHEMA,
       signal: options.signal,

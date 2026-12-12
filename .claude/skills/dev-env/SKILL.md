@@ -1,6 +1,6 @@
 ---
 name: dev-env
-description: 启动 smart-bookmarks 的隔离调试环境（插件 watch 构建、隔离的 Chrome profile、可选的本地后端），并灌入测试书签。要在浏览器里试插件、复现问题、手动验证改动时使用。
+description: 启动 smart-bookmarks 的隔离调试环境（插件 watch 构建、隔离的 Chrome profile），并灌入测试书签。要在浏览器里试插件、复现问题、手动验证改动时使用。
 ---
 
 # 隔离调试环境
@@ -14,7 +14,6 @@ description: 启动 smart-bookmarks 的隔离调试环境（插件 watch 构建�
 2. 隔离的 Chrome：`npm run dev:chrome`
    - 首次需要用户在 `chrome://extensions` 打开「开发者模式」，点「加载已解压的扩展程序」，选 `extension/dist`。这一步只能由用户来点，之后这个 profile 会记住。
    - 代码改动后 watch 会重新构建，但 Chrome 不会自动重载：请用户在 `chrome://extensions` 点插件卡片上的刷新按钮。改了 `manifest.json` 或 `background.ts` 时必须刷新。
-3. 只有调试「账户积分」这一档时才需要后端：`npm run dev:worker`（本地 D1/KV，数据在 `worker/.wrangler/state`）。首次先 `npm run migrate:local`，并把 `worker/.dev.vars.example` 复制为 `worker/.dev.vars`。
 
 ## 测试数据
 

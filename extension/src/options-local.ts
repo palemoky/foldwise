@@ -14,7 +14,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
 
 const note = el('div', 'note');
 for (const line of [
-  '模型运行在这台电脑上，书签数据不出设备，也不需要 API Key 或积分。',
+  '模型运行在这台电脑上，书签数据不出设备，也不需要 API Key。没有填 API Key 时用它兜底。',
   '需要约 22 GB 空闲磁盘空间，以及 16 GB 以上内存或 4 GB 以上显存。',
   '官方目前不支持中文，中文书签的整理效果可能不如其他引擎。',
 ]) {

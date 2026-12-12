@@ -5,6 +5,7 @@ import {
   extractJson,
   type FolderNode,
   flattenFolders,
+  organizePrompt,
   runClassify,
   runOrganize,
   safeHost,
@@ -236,5 +237,34 @@ describe('top-level containers are not classification targets', () => {
     const chat = fixedChat('{"topic":"x","folderId":"10","newFolderName":"","reason":"r"}');
     const res = await runClassify(chat, { title: 't', url: 'https://a.com', folderTree: tree });
     expect(res.folderId).toBe('10');
+  });
+});
+
+describe('organizePrompt：不把所有书签放进同一个新文件夹', () => {
+  it('写明每个主题一个新文件夹、不要建大杂烩', () => {
+    const prompt = organizePrompt([bm('a')], tree);
+    expect(prompt).toContain('one new folder PER TOPIC');
+    expect(prompt).toContain('catch-all');
+    expect(prompt).not.toContain('create ONE new folder');
+  });
+
+  it('只有在没有任何候选文件夹时才多一句「分成几个新文件夹」', () => {
+    const empty: FolderNode[] = [{ id: 'root', title: '收藏夹', children: [] }];
+    expect(organizePrompt([bm('a', 'x')], empty)).toContain('There are no folders yet');
+    expect(organizePrompt([bm('a')], tree)).not.toContain('There are no folders yet');
+  });
+});
+
+describe('vagueTitles：视频没把握就不动（只影响成批整理）', () => {
+  it('只有设了 vagueTitles 才带这条规则', async () => {
+    const prompts: string[] = [];
+    const chat: ChatFn = async (prompt) => {
+      prompts.push(prompt);
+      return '{"createFolders":[],"moves":[]}';
+    };
+    await runOrganize(chat, { bookmarks: [bm('a')], folderTree: tree });
+    await runOrganize(chat, { bookmarks: [bm('a')], folderTree: tree, vagueTitles: true });
+    expect(prompts[0]).not.toContain('The items are VIDEOS');
+    expect(prompts[1]).toContain('The items are VIDEOS');
   });
 });

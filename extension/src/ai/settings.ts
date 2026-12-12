@@ -1,4 +1,4 @@
-import type { EngineId } from './types';
+import { ENGINE_ORDER, type EngineId } from './types';
 
 export interface ByokConfig {
   /** OpenAI 兼容端点的根，如 https://api.deepseek.com（不含 /chat/completions） */
@@ -14,7 +14,7 @@ export interface ProviderDraft {
 }
 
 export interface Settings {
-  /** auto = 按 本地 → 自己的 Key → 积分 取第一个可用的 */
+  /** auto = 按 自己的 Key → 本地模型 取第一个可用的 */
   engine: 'auto' | EngineId;
   /** 当前使用的配置 */
   byok?: ByokConfig;
@@ -23,20 +23,25 @@ export interface Settings {
    * 和 byok 一样只存在本机的 chrome.storage.local。
    */
   byokSaved?: Record<string, ProviderDraft>;
-  /**
-   * 收藏时的自动推荐是否允许使用账户积分（每次 1 积分）。默认关闭：
-   * 自动推荐没有逐次确认，不能在用户没明确同意的情况下花积分
-   */
-  autoClassifyWithCredits?: boolean;
 }
 
 const KEY = 'settings';
 const DEFAULTS: Settings = { engine: 'auto' };
 
+// 旧版本存过已经去掉的档位（如 'cloud'）或别的值，一律按自动处理，免得锁定在一个不存在的引擎上
+function normalizeEngine(value: unknown): Settings['engine'] {
+  return (ENGINE_ORDER as readonly unknown[]).includes(value) ? (value as EngineId) : 'auto';
+}
+
 // API Key 只存在本机的 chrome.storage.local，不同步、不上传
 export async function getSettings(): Promise<Settings> {
   const { [KEY]: stored } = await chrome.storage.local.get(KEY);
-  return { ...DEFAULTS, ...(stored as Partial<Settings> | undefined) };
+  const raw = (stored ?? {}) as Partial<Settings> & Record<string, unknown>;
+  // 只取认识的字段：旧版本留下的多余字段（如 autoClassifyWithCredits）直接忽略，下次保存时也不再写回
+  const settings: Settings = { ...DEFAULTS, engine: normalizeEngine(raw.engine) };
+  if (raw.byok) settings.byok = raw.byok;
+  if (raw.byokSaved) settings.byokSaved = raw.byokSaved;
+  return settings;
 }
 
 export async function saveSettings(patch: Partial<Settings>): Promise<Settings> {

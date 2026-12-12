@@ -42,6 +42,13 @@ export interface ClassifyInput {
 export interface OrganizeInput {
   bookmarks: BookmarkMeta[];
   folderTree: FolderNode[];
+  /**
+   * 条目是视频：标题常常看不出主题（玩笑、引语、标题党），链接里也只有编号。
+   * 设为 true 时成批整理的 prompt 多一条「没把握就不动，不要塞进最接近的宽泛分类」。
+   * 书签不设：网页标题加域名通常足够判断。逐条整理（本地模型）不看这个标记——
+   * 2026-12-12 试过给它加同样的规则，结果没有变化
+   */
+  vagueTitles?: boolean;
 }
 
 /**

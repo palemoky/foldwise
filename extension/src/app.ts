@@ -1,7 +1,6 @@
 import type { BookmarkMeta, FolderNode, OrganizePlan } from '@sb/shared';
-import { api } from './api';
 import { createEngines } from './ai/engines';
-import { EngineChangedError, fallbacksOf, NoEngineError, organizeWith, planEngines } from './ai/resolve';
+import { fallbacksOf, NoEngineError, organizeWith, planEngines } from './ai/resolve';
 import { ENGINE_LABELS, type EngineId } from './ai/types';
 import { applyPlan, collectAll, countBookmarks, undoPlan, type UndoSnapshot } from './bookmarks';
 
@@ -17,33 +16,24 @@ function setMsg(text: string, isError = false) {
 }
 
 const engines = createEngines();
-/** 本地生成的 jobId 带这个前缀；不带的是后端（积分档）的任务，应用和撤销时要回报状态 */
+/** 整理页生成的方案 jobId 带这个前缀，和收藏时采纳建议的 adopt: 区分开 */
 const LOCAL_JOB_PREFIX = 'local:';
-const isCloudJob = (jobId: string) => !jobId.startsWith(LOCAL_JOB_PREFIX) && !jobId.startsWith('adopt:');
-
-/** 积分档的计费规则（与 worker/src/billing.ts 的 organizeCost 一致），只用于开始前的提示 */
-const estimateCloudCost = (count: number) => Math.max(1, Math.ceil(count / 10));
 
 // ---- 引擎状态 ----
 
-/** 用户看到并据此点「生成」的引擎顺序。运行时实际要用的超出它，organizeWith 会拒绝 */
-let shownOrder: EngineId[] = [];
-
 async function refreshEngines() {
   const { order, statuses } = await planEngines(engines);
-  shownOrder = order;
 
   const summary = $('engine-summary');
   summary.textContent = '';
   if (order.length === 0) {
-    summary.textContent = '还没有可用的 AI 引擎。请先设置一种：';
+    summary.textContent = '还没有可用的 AI 引擎。请到设置里填写自己的 API Key，或者下载 Chrome 本地模型：';
   } else {
     summary.append('将使用：');
     const b = document.createElement('b');
     b.textContent = ENGINE_LABELS[order[0]];
     summary.append(b);
-    if (order[0] === 'cloud') summary.append('（会扣账户积分）');
-    else if (order.length > 1) summary.append(`；失败时改用 ${order.slice(1).map((id) => ENGINE_LABELS[id]).join('、')}`);
+    if (order.length > 1) summary.append(`；失败时改用 ${order.slice(1).map((id) => ENGINE_LABELS[id]).join('、')}`);
   }
 
   const list = $('engine-list');
@@ -54,9 +44,8 @@ async function refreshEngines() {
     const name = document.createElement('span');
     name.textContent = s.label;
     const tag = document.createElement('span');
-    tag.className = s.availability.state === 'ready' ? (s.id === 'cloud' ? 'tag cost' : 'tag ok') : 'tag';
-    tag.textContent =
-      s.availability.state === 'ready' ? (s.id === 'cloud' ? '可用 · 扣积分' : '可用 · 免费') : s.availability.reason;
+    tag.className = s.availability.state === 'ready' ? 'tag ok' : 'tag';
+    tag.textContent = s.availability.state === 'ready' ? '可用' : s.availability.reason;
     row.append(name, tag);
     list.append(row);
   }
@@ -99,22 +88,13 @@ $('organize-btn').addEventListener('click', async () => {
     ({ bookmarks, folderTree } = all);
     folderPathCache = all.folderPaths;
     if (bookmarks.length === 0) throw new Error('没有可整理的书签');
-    // 会花钱的那一档，开始前再确认一次
-    if (
-      shownOrder[0] === 'cloud' &&
-      !confirm(`这次整理会使用账户积分，${bookmarks.length} 条书签预计扣 ${estimateCloudCost(bookmarks.length)} 积分。继续吗？`)
-    ) {
-      throw new Error('');
-    }
   } catch (err) {
     running = false;
     abortController = null;
     show('start', true);
     const text = err instanceof Error ? err.message : String(err);
-    return setMsg(text, !!text);
+    return setMsg(text, true);
   }
-  // 积分档的请求发出后无法撤回（照样扣费、照样返回方案），所以这一档不显示「取消」
-  show('abort-btn', shownOrder[0] !== 'cloud');
   show('preview', false);
   show('working', true);
   setProgress(0, 0);
@@ -124,20 +104,17 @@ $('organize-btn').addEventListener('click', async () => {
       engines,
       { bookmarks, folderTree },
       { signal: controller.signal, onProgress: setProgress },
-      shownOrder,
     );
-    const cloudJob = engineId === 'cloud' ? engines.cloud.lastJob : null;
-    currentPlan = { jobId: cloudJob?.jobId ?? `${LOCAL_JOB_PREFIX}${crypto.randomUUID()}`, plan };
+    currentPlan = { jobId: `${LOCAL_JOB_PREFIX}${crypto.randomUUID()}`, plan };
     renderPlan(plan, bookmarks, engineId);
 
     const notes: string[] = [];
     for (const f of fallbacks) notes.push(`${ENGINE_LABELS[f.engineId]}失败（${f.error}），已改用${ENGINE_LABELS[engineId]}`);
-    if (cloudJob) notes.push(`已扣 ${cloudJob.cost} 积分，余额 ${cloudJob.balance}`);
     setMsg(notes.join('；'));
   } catch (err) {
     show('start', true);
     if (controller.signal.aborted) setMsg('已取消');
-    else if (err instanceof NoEngineError || err instanceof EngineChangedError) {
+    else if (err instanceof NoEngineError) {
       setMsg(err.message, true);
       await refreshEngines();
     } else {
@@ -236,8 +213,6 @@ $('apply-btn').addEventListener('click', async () => {
   show('start', true);
   await refreshUndo();
   await refreshStats();
-  // 向后端回报状态只用于追溯，失败不影响已经完成的整理
-  if (isCloudJob(jobId)) await api('/organize/apply', { jobId }).catch(() => {});
 });
 
 $('cancel-btn').addEventListener('click', () => {
@@ -265,7 +240,6 @@ $('undo-btn').addEventListener('click', async () => {
     await undoPlan(undoSnapshot);
     await chrome.storage.local.remove('undoSnapshot');
     setMsg('已恢复到整理前的状态');
-    if (isCloudJob(undoSnapshot.jobId)) await api('/organize/revert', { jobId: undoSnapshot.jobId }).catch(() => {});
   } catch (err) {
     setMsg(`撤销失败：${err instanceof Error ? err.message : String(err)}`, true);
   } finally {

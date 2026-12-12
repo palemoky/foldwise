@@ -10,7 +10,6 @@ const fxSel = $<HTMLSelectElement>('ev-fixture');
 const engSel = $<HTMLSelectElement>('ev-engine');
 const modeSel = $<HTMLSelectElement>('ev-mode');
 const limitInput = $<HTMLInputElement>('ev-limit');
-const costWarn = $('ev-cost');
 const startBtn = $<HTMLButtonElement>('ev-start');
 const cancelBtn = $<HTMLButtonElement>('ev-cancel');
 const copyBtn = $<HTMLButtonElement>('ev-copy');
@@ -52,11 +51,6 @@ async function refreshEngines() {
   if (keep) engSel.value = keep;
 }
 
-const showCost = () => {
-  costWarn.hidden = engSel.value !== 'cloud';
-};
-engSel.addEventListener('change', showCost);
-
 function setRunning(running: boolean) {
   startBtn.disabled = running;
   cancelBtn.disabled = !running;
@@ -67,7 +61,6 @@ startBtn.addEventListener('click', async () => {
   const id = engSel.value as EngineId;
   const engine = engines[id];
   if (!engine) return;
-  if (id === 'cloud' && !confirm('「账户积分」会扣除账户里的积分，确定要开始评估吗？')) return;
   const fx = FIXTURES[Number(fxSel.value)];
   const raw = limitInput.value.trim();
   const limit = raw === '' ? undefined : Math.max(1, Math.floor(Number(raw)) || 1);
@@ -105,5 +98,4 @@ copyBtn.addEventListener('click', async () => {
 });
 
 cancelBtn.disabled = true;
-showCost();
 void refreshEngines();

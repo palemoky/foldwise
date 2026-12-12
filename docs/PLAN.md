@@ -6,20 +6,20 @@
 
 ## 1. 项目定位
 
-**一句话**：面向非技术普通用户的轻量 AI 收藏夹整理插件——安装即用，不登录、不付费也能整理；需要更好的模型时再用自己的 Key 或充值。
+**一句话**：面向非技术普通用户的轻量 AI 收藏夹整理插件——没有账户、不收费：填一个自己的 API Key 就能整理（几百条书签只花几分钱），没有 Key 时用 Chrome 自带的本地模型兜底。
 
 - **目标用户**：收藏夹常年混乱、收藏了就找不到的普通 Chrome/Edge 用户（国内外双市场）。
 - **核心场景**：
   1. 收藏网页时，AI 实时推荐归入哪个文件夹（贴着浏览器原生收藏夹做，不另建收藏体系）；
   2. 一键整理现有收藏夹（预览 → 确认 → 可撤销）；
   3. （二期）整理站内收藏夹：Bilibili 收藏夹、YouTube 播放列表。
-- **项目性质**：第一个商业试水项目，以练习和积累经验为主，收益为辅。优先选择简单、可维护的方案，避免过度设计。
+- **项目性质**：以练习和积累经验为主。2026-12-12 起不做收费（见决策记录），优先选择简单、可维护的方案，避免过度设计。
 
 **非目标（明确不做）**：
 - 不做独立的收藏内容库/稍后读（那是 Raindrop/Karakeep 的赛道，太重）；
 - 不做团队协作、分享；
 - 不抓取页面正文做全文索引（隐私 + 成本 + 审核风险）；
-- 不做订阅制（预充值积分即可）。
+- 不做账户、积分、订阅和任何收费；不运营接收用户数据的后端。
 
 ## 2. 决策记录
 
@@ -52,6 +52,9 @@
 | 2026-12-12 | Bilibili 整理的撤销只保证视频回到原收藏夹，不保证收藏夹内的原顺序，预览里写明 | 实测：视频移走再移回后排到收藏夹第 1 条（原来是第 18 条），收藏夹按收藏时间排序。书签的「撤销后顺序完全一致」在这里做不到；用户确认可以接受 |
 | 2026-12-12 | Bilibili 正式界面的写保护：只读写用户这次勾选的收藏夹（按 id，默认一个都不勾）和插件自己新建的收藏夹，在客户端里强制；不再靠名字里的 `[test]`。调试构建在此之上仍然只列出、只写名字带 `[test]` 的收藏夹 | `[test]` 是开发期防止误伤真实收藏的办法，正式用户不可能给收藏夹改名。按 id 勾选让「会被动到的范围」由用户在预览前自己划定，写之前重新拉列表核对。其余保护不变：先预览、一个方案只应用一次、第一次写之前存撤销快照、只删自己建的空收藏夹、从不取消收藏、请求间隔 1 秒。调试构建保留 `[test]` 是为了守红线 7，代价是「不带 `[test]`」这条路径只有单元测试覆盖，没在浏览器里跑过 |
 | 2026-12-12 | 默认收藏夹被勾选时当作「待整理的一堆」，不作为分类目标 | 和书签里「书签栏不作为分类目标」同理：归入默认收藏夹等于没整理 |
+| 2026-12-12 | B 站收藏夹的选择从「勾选」改为每个收藏夹选一种处理方式：不参与 / 打散重新归类 / 保留为分类；默认收藏夹只能不参与或打散 | 实测正式构建里勾选一个有名字的乱收藏夹，模型把它当成已有的分类，认为视频都放对了，结果是「无需整理」。哪个收藏夹是乱的、哪个是已经分好的，只有用户知道，程序猜不出来 |
+| 2026-12-12 | 成批整理的 prompt：「同主题的建 ONE 个新文件夹」改成「每个主题一个新文件夹，不要大杂烩」；没有任何现成文件夹时多一句「分成几个新文件夹」 | 实测 `deepseek-flash`（temperature 0）把 B 站 17 个互不相关的视频全放进一个新建的「鬼畜」。原来的句子本意是每个主题一个，可以被读成总共一个。这条 prompt 书签和 B 站共用，改完后两边都还没重新评估 |
+| 2026-12-12 | B 站视频在成批整理时多一条规则：标题看不出主题、或者没有同类的视频就不动，不塞进宽泛的分类；预览写明有几个留在原处。书签不加 | 实测 `deepseek-flash` 把看不出主题的视频和没有同类的视频都放进了新建的「知识科普」。放错比不动更糟，留在原处的用户可以自己处理。同一条规则给本地模型（逐条整理）试过无效，所以只加在成批整理上。还没验证 |
 | 2026-12-12 | Bilibili 整理暂时只用 Chrome 本地模型和自己的 Key，不接账户积分 | 积分档要经过后端的任务记录（扣费、应用和撤销回报），而后端还没部署；先不让一个没上线的档位挡住这个功能 |
 | 2026-12-12 | 没有打开的 B 站页面时，在后台开一个 `www.bilibili.com` 标签页，用完关掉；用户自己开的标签页不关 | 「先去开一个 B 站页面」对普通用户是多余的一步。只关自己开的，避免关掉用户正在看的视频 |
 | 2026-12-12 | B 站的应用和撤销用 `navigator.locks` 独占，同一时间只有一个页面能写 | 两个页面各自限速，合起来的请求间隔会不到 1 秒；同时应用还会互相覆盖撤销快照 |
@@ -61,23 +64,18 @@
 | 2026-12-12 | 「按标题找没记下 id 的新建收藏夹」只在新建循环没走完时起作用：循环结束就重新读列表、认领并清空待确认的标题；服务端明确拒绝的标题立刻去掉；每个标题最多认一个 | 标题一直留在快照里，用户之后自己建的同名空收藏夹会在撤销时被删。残留的窗口：新建循环中途页面被关，而且用户在撤销前恰好建了同名空收藏夹 |
 | 2026-12-12 | 不靠 prompt 规则让 Chrome 本地模型「看不出主题就不动」 | 给视频标题加了这条规则后在本地模型上重跑，「一位粉丝想看到自己奔跑的样子」「中国人不蹦洋迪」「火柴人 VS 数学」照样进了新建的「体育赛事」，规则已撤回。只试了一种写法、一批 17 个视频 |
 | 2026-12-12 | Bilibili 整理在两档免费引擎之间先用自己的 Key，本地模型作后备；用本地模型时提示归类不够准。书签整理的顺序不变 | 用户实测同一批视频，`deepseek-flash` 的归类明显好于 Chrome 本地模型，prompt 规则救不回来。视频标题不像书签有域名可以参考，对模型的理解能力要求更高。代价：填了 Key 的用户，视频标题会发给服务商而不是留在本机；页面在开始前写明用的是哪一档。用户在设置里锁定某一档时照旧只用那一档 |
+| 2026-12-12 | 去掉账户积分、登录和付费体系，后端 API 全部删除；`worker/` 只留落地页和隐私页两个静态页面 | 积分与支付的代码 2026-07 写完后从未部署，上线还要配 AI Gateway、Resend、Turnstile、Google OAuth、Paddle、兑换码商品等一串账号，没有营业执照时国内收款也只能走卡密。而用户实测用自己的 DeepSeek Key 整理到现在花了不到 0.1 元。少一套账户和计费，产品更简单，也不再有我们的服务器经手书签数据。代价：没有 API Key、浏览器又不支持本地模型的用户用不了；申请 Key 对普通用户是一道门槛，落地页和设置页要把这一步讲清楚。此前关于后端、计费、支付、定价、试用层模型的决策（2026-07-08 各行，以及 2026-12-12「保留 Cloudflare 后端」「登录改为可选」）随之作废，保留在表里作为历史 |
+| 2026-12-12 | 引擎顺序统一改为：自己的 API Key → Chrome 本地模型，书签和 Bilibili 都一样；取代同日较早的「本地 → Key → 积分」和 Bilibili 的例外 | `zh` fixture 上 `deepseek-flash` 单条分类 95%、整库整理 4 秒，本地模型 82–89%、135 秒；B 站视频标题上本地模型明显不准。填了 Key 的用户已经同意把标题和网址发给那家服务商；界面在开始前写明用的是哪一档。只测过 DeepSeek 这一家 |
 
 ## 3. 架构总览
 
 ```
 Chrome/Edge 插件 (Manifest V3)
-   ├─ 引擎 1  Chrome 本地模型（Prompt API，数据不出设备）
-   ├─ 引擎 2  用户自己的 API Key（OpenAI 兼容端点，插件直连服务商）
-   └─ 引擎 3  账户积分
-        │  HTTPS（自定义域名）
-        ▼
-   Cloudflare Workers（Hono 路由）
-        ├─ D1          用户、订单、积分流水、兑换码、整理任务
-        ├─ KV          会话 token、配置缓存
-        ├─ AI Gateway  多模型统一接入（DeepSeek / Gemini Flash 起步）
-        ├─ Workers AI  试用用户推理层
-        ├─ Turnstile   注册/领免费额度防刷
-        └─ Rate Limiting binding  按用户限流
+   ├─ 引擎 1  用户自己的 API Key（OpenAI 兼容端点，插件直连服务商）
+   └─ 引擎 2  Chrome 本地模型（Prompt API，数据不出设备），没有 Key 或 Key 失败时兜底
+
+没有后端：没有账户、没有计费，我们不运营任何接收书签数据的服务器。
+落地页和隐私政策页是两个静态页面（`worker/public`，Cloudflare Workers 静态资源）。
 ```
 
 **仓库结构（monorepo）**：
@@ -85,74 +83,42 @@ Chrome/Edge 插件 (Manifest V3)
 ```
 smart-bookmarks/
 ├─ extension/        # 插件（MV3，TypeScript + Vite）
-├─ worker/           # 后端（Hono + TypeScript，wrangler.jsonc）
-├─ shared/           # 两端共用的类型、prompt、方案校验
+├─ shared/           # 类型、prompt、方案校验（不依赖浏览器 API）
+├─ worker/           # 落地页 + 隐私政策页（静态）
 ├─ fixtures/         # 测试用书签数据
-├─ scripts/          # 开发脚本（隔离 profile 启动、prompt-eval）
-├─ docs/             # 本计划 + 设计文档
+├─ scripts/          # 开发脚本（隔离 profile 启动）
+├─ docs/             # 本计划 + 进度
 └─ package.json      # npm workspaces
 ```
 
 ## 4. 核心设计
 
-### 4.1 D1 数据模型（草图）
-
-```sql
-users          (id, email, google_sub, region, created_at)
-credit_ledger  (id, user_id, delta, reason, order_id, created_at)   -- 余额 = SUM(delta)
-orders         (id, user_id, provider, provider_order_id, amount_cents,
-                currency, credits, status, created_at, paid_at)
-redeem_codes   (code, credits, batch, redeemed_by, redeemed_at, created_at)
-organize_jobs  (id, user_id, status, plan_json, applied_at, reverted_at, created_at)
-```
-
-- `orders.provider`：`paddle | lemonsqueezy | redeem | wechat | alipay`（后两个是预留口子）。
-- `organize_jobs.plan_json` 保存整理方案快照，是「预览 → 应用 → 撤销」的依据。
-
-### 4.2 两个抽象接口
+### 4.1 引擎接口
 
 ```ts
-// 模型层：实际实现只有一个——AI Gateway 的 OpenAI 兼容端点，
-// 切换供应商 = 换 model 字符串（"deepseek/deepseek-chat"、"google/gemini-flash-..."）
+// 定在任务层而不是 chat 层：生成式模型用 runClassify / runOrganize + 一个 ChatFn 实现
 interface ModelProvider {
   classify(input: { title: string; url: string; folderTree: FolderNode[] }): Promise<Suggestion>;
   organize(input: { bookmarks: BookmarkMeta[]; folderTree: FolderNode[] }): Promise<OrganizePlan>;
 }
-
-// 支付层：留好国内口子
-interface PaymentProvider {
-  createOrder(userId: string, sku: Sku): Promise<{ payUrl: string; orderId: string }>;
-  verifyCallback(req: Request): Promise<{ orderId: string; paid: boolean }>;
-}
 ```
 
-### 4.3 API 端点（草图）
+引擎的选择和降级集中在 `extension/src/ai/resolve.ts`。
 
-```
-POST /auth/google          POST /auth/email/code       POST /auth/email/verify
-GET  /me                   GET  /me/credits
-POST /classify             # 单条收藏推荐分类（扣 1 积分或免费额度）
-POST /organize/preview     # 生成整理方案（按条数扣积分）
-POST /organize/apply       # 标记已应用（实际移动由插件端执行）
-POST /organize/revert
-POST /pay/checkout         POST /pay/webhook/:provider  POST /redeem
-```
+### 4.2 插件端关键点
 
-### 4.4 插件端关键点
-
-- 收藏推荐：监听 `chrome.bookmarks.onCreated` → 弹出建议 UI，一键采纳（移动到建议文件夹）。
-- 一键整理：读取全量书签树 → 后端生成方案 → **本地渲染预览 diff** → 用户确认后由插件端调 `chrome.bookmarks.move` 执行 → 保留撤销快照。移动收藏夹是高危操作，预览和撤销是生死线。
-- 登录双轨：海外 Google（`chrome.identity`），国内邮箱验证码。
-- 免费额度：新用户送 100 次分类（Turnstile 防刷）。
+- 收藏推荐：监听 `chrome.bookmarks.onCreated` → 弹出建议，一键采纳（移动到建议文件夹）。
+- 一键整理：读取全量书签树 → 模型生成方案 → **本地渲染预览 diff** → 用户确认后由插件调 `chrome.bookmarks.move` 执行 → 保留撤销快照。移动收藏夹是高危操作，预览和撤销是生死线。
+- 站内收藏夹（Bilibili）：请求在用户浏览器里的站点页面中发出，只读写用户勾选的收藏夹，同样先预览、可撤销。
 
 ## 5. 路线
 
 按这个顺序做，每一阶段的任务清单和完成情况见 [PROGRESS.md](PROGRESS.md)：
 
-1. **本地优先（L 阶段）**：不登录就能用，三档引擎，隔离调试环境，写书签路径可撤销。
+1. **本地优先（L 阶段）**：不登录就能用，隔离调试环境，写书签路径可撤销。
 2. **M3 Bilibili 收藏夹**（调研结论见 §6）。
-3. **积分上线与上架**：各项账号配置、生产环境拆分、商店上架。
-4. **M4 YouTube、M5 增强**：有留存数据后再排期。
+3. **上架**：商店账号、落地页和隐私页部署。
+4. **其他站点、M5 增强**：上架后看反馈再排期。
 
 ## 6. 站内收藏夹调研结论
 
@@ -168,8 +134,6 @@ POST /pay/checkout         POST /pay/webhook/:provider  POST /redeem
 | 风险 | 缓解 |
 |---|---|
 | 弄乱用户收藏夹 → 差评卸载 | 预览 diff + 撤销快照是硬性要求，任何写操作先过预览 |
-| 免费额度被刷 | Turnstile + 按账号/IP 限流 + Workers AI 承担试用成本（上限 10K neurons/天） |
-| B 站接口变更/风控 | 版本探测 + 错误上报 + 功能降级开关（KV 存 feature flag） |
-| 小额支付手续费侵蚀 | 海外档位抬价；国内卡密无手续费（平台抽成另计） |
-| 无执照期国内收款合规 | 仅卡密/兑换码，不直接收款；拿证后切正规通道 |
+| B 站接口变更/风控 | 写之前先预览、全程可撤销、限速；接口返回异常时停下并把原因告诉用户。没有后端，做不了远程开关，接口变了只能发新版本 |
 | Chrome 商店审核（书签权限敏感） | 隐私政策明确「只上传标题+URL」；权限最小化（不申请 `<all_urls>`，B 站功能用可选权限 `optional_host_permissions`） |
+| 申请 API Key 对普通用户是门槛 | 设置页给出服务商预设和申请步骤；没有 Key 时本地模型兜底（质量较差，界面写明） |

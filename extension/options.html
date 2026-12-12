@@ -57,21 +57,17 @@
       <h2>使用哪个引擎</h2>
       <div class="radios" id="engine-radios">
         <label><input type="radio" name="engine" value="auto" /> 自动（推荐）</label>
-        <div class="muted" style="margin-left: 22px">按「Chrome 本地模型 → 自己的 API Key → 账户积分」的顺序，用第一个可用的；只有前两档之间会自动切换，用到积分时会明确告诉你。</div>
-        <label><input type="radio" name="engine" value="local" /> Chrome 本地模型</label>
-        <label><input type="radio" name="engine" value="byok" /> 自己的 API Key</label>
-        <label><input type="radio" name="engine" value="cloud" /> 账户积分</label>
+        <div class="muted" style="margin-left: 22px">先用自己的 API Key；没填 Key 或 Key 这次调用失败时，改用 Chrome 本地模型。</div>
+        <label><input type="radio" name="engine" value="byok" /> 只用自己的 API Key</label>
+        <label><input type="radio" name="engine" value="local" /> 只用 Chrome 本地模型</label>
       </div>
-      <label style="display: block; margin-top: 12px">
-        <input type="checkbox" id="auto-classify-credits" /> 收藏网页时的自动推荐也可以使用账户积分（每次推荐扣 1 积分）
-      </label>
-      <div class="muted" style="margin-left: 22px">默认关闭：没有可用的免费引擎时，收藏网页不会自动推荐文件夹，也不会扣积分。「整理收藏夹」用到积分前总会先问你。</div>
+      <div class="muted" style="margin-top: 8px">「整理收藏夹」、Bilibili 收藏夹整理和收藏网页时的分类推荐都按这里的选择。</div>
     </section>
 
     <section>
       <h2>自己的 API Key</h2>
       <div class="note">
-        Key 只保存在这台电脑的浏览器里，请求由插件直接发给该服务商，不经过 Smart Bookmarks 的服务器。发送的内容只有书签标题、网址和文件夹名。
+        Key 只保存在这台电脑的浏览器里，请求由插件直接发给该服务商，不经过其他服务器。发送的内容只有书签标题、网址和文件夹名。
       </div>
       <label class="field">
         <span>服务商</span>

@@ -85,7 +85,6 @@ function fill(settings: Settings) {
   for (const r of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="engine"]'))) {
     r.checked = r.value === settings.engine;
   }
-  (document.getElementById('auto-classify-credits') as HTMLInputElement).checked = !!settings.autoClassifyWithCredits;
   drafts = { ...settings.byokSaved };
   if (settings.byok) {
     baseUrl.value = settings.byok.baseUrl;
@@ -177,7 +176,3 @@ $('clear').addEventListener('click', async () => {
 });
 
 void getSettings().then(fill);
-
-document.getElementById('auto-classify-credits')!.addEventListener('change', (e) => {
-  void saveSettings({ autoClassifyWithCredits: (e.target as HTMLInputElement).checked });
-});

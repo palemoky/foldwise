@@ -95,7 +95,7 @@ export function toOrganizeInput(lib: BiliLibrary, displayTitle: (f: BiliFolder) 
   const children = lib.folders
     .map((f) => ({ id: String(f.id), title: displayTitle(f).trim() }))
     .filter((f) => f.title);
-  return { bookmarks, folderTree: [{ id: BILI_ROOT_ID, title: '收藏夹', children }] };
+  return { bookmarks, folderTree: [{ id: BILI_ROOT_ID, title: '收藏夹', children }], vagueTitles: true };
 }
 
 export interface BiliPlan {

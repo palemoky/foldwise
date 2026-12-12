@@ -1,9 +1,9 @@
-// Bilibili 整理（调试页，只限 [test] 收藏夹）：读 [test] 收藏夹 → 免费引擎生成方案 → 预览 → 应用 / 撤销。
+// Bilibili 整理（调试页，只限 [test] 收藏夹）：读 [test] 收藏夹 → 模型生成方案 → 预览 → 应用 / 撤销。
 // 所有 B 站请求在用户打开的 bilibili.com 标签页里发（插件页面直接发的写请求会被 412 拦下）。
 // 报告里不放 mid、用户名、csrf、cookie；mid 只在内存里用来调接口。
 // 应用和撤销复用 bilibili/flow.ts（和正式整理页同一套写锁、快照检查和撤销范围），策略固定用 devPolicy。
 import { createEngines } from '../ai/engines';
-import { fallbacksOf, organizeWith } from '../ai/resolve';
+import { fallbacksOf, organizeWith, planEngines } from '../ai/resolve';
 import { getSettings } from '../ai/settings';
 import { ENGINE_LABELS } from '../ai/types';
 import { BiliError, createBiliClient } from '../bilibili/api';
@@ -11,10 +11,7 @@ import {
   applyPreparedPlan,
   chromeUndoStore,
   devPolicy,
-  BILI_ENGINE_PREFERENCE,
-  freeEngineOrder,
   undoLastBiliPlan,
-  withoutCloud,
   type BiliConnection,
   type BiliFlowDeps,
   type PreparedBiliPlan,
@@ -84,13 +81,12 @@ async function connect(
 }
 
 async function generate(lines: string[], flush: () => void): Promise<void> {
-  // 红线 6：调试页只用免费引擎。积分档换成不可用的引擎，免费的顺序作为确认范围传入
-  const free = await freeEngineOrder(engines);
-  if (free.length === 0) {
-    lines.push('没有可用的免费引擎（本地模型或自己的 Key），已停止');
+  const { order } = await planEngines(engines);
+  if (order.length === 0) {
+    lines.push('没有可用的引擎（自己的 Key 或本地模型），已停止');
     return;
   }
-  lines.push(`可用引擎：${free.map((id) => ENGINE_LABELS[id]).join(' → ')}`);
+  lines.push(`可用引擎：${order.map((id) => ENGINE_LABELS[id]).join(' → ')}`);
 
   const conn = await connect(lines, { dryRun: true });
   if (!conn) return;
@@ -109,7 +105,7 @@ async function generate(lines: string[], flush: () => void): Promise<void> {
   const input = toOrganizeInput(lib, devPolicy.displayTitle);
   let result: Awaited<ReturnType<typeof organizeWith>>;
   try {
-    result = await organizeWith(withoutCloud(engines), input, { onProgress: (d, t) => status(`模型生成中…（${d}/${t} 批）`) }, free, BILI_ENGINE_PREFERENCE);
+    result = await organizeWith(engines, input, { onProgress: (d, t) => status(`模型生成中…（${d}/${t} 批）`) });
   } catch (e) {
     for (const f of fallbacksOf(e)) lines.push(`${ENGINE_LABELS[f.engineId]}失败：${f.error}`);
     throw e;

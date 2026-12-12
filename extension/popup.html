@@ -14,20 +14,13 @@
       }
       h1 { font-size: 16px; margin: 0; }
       header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-      .badge { background: #eef2ff; color: #4a6cf7; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
       section { margin-bottom: 12px; }
-      input {
-        width: 100%; box-sizing: border-box; padding: 8px; margin-bottom: 8px;
-        border: 1px solid #ccc; border-radius: 6px; font-size: 14px;
-      }
       button {
         padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer;
         background: #4a6cf7; color: white; font-size: 14px;
       }
       button.secondary { background: #e5e7eb; color: #333; }
       button:disabled { opacity: 0.5; cursor: default; }
-      .row { display: flex; gap: 8px; }
-      .row button { flex: 1; }
       .muted { color: #888; font-size: 13px; }
       .msg { font-size: 13px; margin-top: 6px; min-height: 16px; }
       .msg.err { color: #d33; }
@@ -37,14 +30,10 @@
         padding: 8px; font-size: 12px; line-height: 1.7;
       }
       #plan-list .move b { color: #4a6cf7; }
-      details { margin-top: 12px; }
-      summary { cursor: pointer; }
       .hidden { display: none !important; }
       @media (prefers-color-scheme: dark) {
         body { background: #1e1e1e; color: #ddd; }
-        input { background: #2a2a2a; border-color: #444; color: #ddd; }
         button.secondary { background: #3a3a3a; color: #ddd; }
-        .badge { background: #2a3350; }
         .suggestion { background: #2a3350; }
         #plan-list { border-color: #333; }
       }
@@ -53,7 +42,6 @@
   <body>
     <header>
       <h1>Smart Bookmarks</h1>
-      <span class="badge hidden" id="credits"></span>
     </header>
 
     <section>
@@ -69,35 +57,6 @@
         <a href="#" id="open-options" class="muted">设置</a>
       </div>
     </section>
-
-    <details id="account-box">
-      <summary class="muted">账户额度（可选，前两种引擎不需要登录）</summary>
-
-      <section id="login" class="hidden" style="margin-top: 8px">
-        <input type="email" id="email" placeholder="邮箱" autocomplete="email" />
-        <div class="row">
-          <input type="text" id="code" placeholder="验证码" style="margin-bottom: 0" />
-          <button id="send-code" class="secondary">发送验证码</button>
-        </div>
-        <div class="msg" id="login-msg"></div>
-        <button id="verify" class="secondary" style="width: 100%; margin-top: 8px">登录</button>
-      </section>
-
-      <section id="main" class="hidden" style="margin-top: 8px">
-        <div class="msg" id="account"></div>
-        <section id="billing" style="margin-top: 4px">
-          <div class="row">
-            <input type="text" id="redeem-code" placeholder="兑换码 SB-XXXXX-XXXXX" style="margin-bottom: 0" />
-            <button id="redeem-btn" class="secondary">兑换</button>
-          </div>
-          <div id="recharge-btns" class="row" style="margin-top: 8px"></div>
-          <div class="msg" id="billing-msg"></div>
-        </section>
-        <div style="margin-top: 12px; text-align: right">
-          <a href="#" id="logout" class="muted">退出登录</a>
-        </div>
-      </section>
-    </details>
 
     <script type="module" src="/src/popup.ts"></script>
   </body>

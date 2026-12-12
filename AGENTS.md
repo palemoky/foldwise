@@ -5,8 +5,8 @@
 ## 目录
 
 - `extension/`：插件，TypeScript + Vite。调试构建在 `extension/dist`（隔离 profile 加载的就是它），正式构建在 `extension/dist-release`
-- `worker/`：后端，Cloudflare Workers + Hono + D1，只服务「账户积分」这一档
-- `shared/`：插件和后端共用的类型、prompt、方案校验
+- `worker/`：只有两个静态页面（落地页、隐私政策页），用 Cloudflare Workers 的静态资源托管。没有后端 API
+- `shared/`：类型、prompt、方案校验（不依赖浏览器 API，便于单测）
 - `fixtures/`：测试用书签数据
 - `scripts/`：开发脚本
 
@@ -17,7 +17,6 @@ npm run typecheck     # 全部 workspace 的类型检查
 npm test              # 单元测试（vitest）
 npm run build         # 构建插件
 npm run dev:ext       # 插件 watch 构建
-npm run dev:worker    # 本地后端（本地 D1/KV，不碰线上）
 npm run dev:chrome    # 用隔离的 profile 启动 Chrome
 ```
 
@@ -28,14 +27,10 @@ npm run dev:chrome    # 用隔离的 profile 启动 Chrome
 1. **隐私**：发给任何模型的只有书签标题、URL 和文件夹名。不抓取页面正文。
 2. **写书签**：任何移动、新建、删除书签的操作，必须先给用户看预览，并且在第一次写入之前把撤销快照存进 `chrome.storage.local`。新增写路径时要有对应的单元测试，证明撤销后书签树和之前完全一样（包括顺序）。
 3. **调试环境**：只在 `npm run dev:chrome` 启动的 profile（`.dev/chrome-profile`）里调试。不要对用户日常使用的 Chrome profile 做任何操作。
-4. **机密**：API Key 只存在用户浏览器的 `chrome.storage.local` 里，不经过我们的后端，不写进日志。不提交 `.dev/`、`.dev.vars`、任何 key。
-5. **线上操作**：没有用户当次明确同意，不运行 `wrangler deploy`、`migrate:remote`、带 `--remote` 的任何命令。
-6. **模型引擎顺序**：Chrome 本地模型 → 用户自己的 API Key → 账户积分。只在前两档之间自动降级。积分档只在用户看得到并同意的时候用：整理前显示引擎并确认扣费；收藏时的自动推荐默认不用积分档（设置页有单独的开关）。新增任何会调模型的入口都要守这一条。例外：Bilibili 整理在前两档之间先用用户自己的 API Key，本地模型作后备（本地模型按视频标题归类不准），并且不用积分档。
+4. **机密**：API Key 只存在用户浏览器的 `chrome.storage.local` 里，只发给用户自己填写的服务商，不写进日志。不提交 `.dev/`、任何 key。
+5. **线上操作**：没有用户当次明确同意，不运行 `wrangler deploy`、带 `--remote` 的任何命令，不动 Cloudflare 上的任何资源。
+6. **模型引擎**：只有两档，用户自己的 API Key → Chrome 本地模型，前一档不可用或运行失败时自动用后一档；用户在设置里指定了某一档时只用那一档。没有我们自己的后端，没有账户、积分和付费。界面在开始前写明这次用的是哪一档（用 Key 时数据会发给用户填写的服务商）。新增任何会调模型的入口都走 `extension/src/ai/resolve.ts`，不另写选择逻辑。
 7. **Bilibili（M3）**：只用测试账号，只操作名字带 `[test]` 的收藏夹，写操作默认 dry-run，请求要限速。
-
-## 不要动的部分
-
-积分和支付代码目前冻结：`worker/src/auth.ts`、`worker/src/billing.ts`、`worker/src/providers/payment.ts`、`worker/migrations/`。需要改时先问。
 
 ## 模型分工
 

@@ -3,13 +3,13 @@
 // 所有文字用 textContent 设置；界面上不出现 mid、用户名、csrf、cookie。
 import { isBookmarkRunning } from './app';
 import { createEngines } from './ai/engines';
-import { EngineChangedError, fallbacksOf, NoEngineError } from './ai/resolve';
+import { fallbacksOf, NoEngineError, planEngines } from './ai/resolve';
+import { getSettings } from './ai/settings';
 import { ENGINE_LABELS, type EngineId } from './ai/types';
 import { createBiliClient, type BiliFolder } from './bilibili/api';
 import {
   applyPreparedPlan,
   chromeUndoStore,
-  freeEngineOrder,
   generateBiliPlan,
   listSelectableFolders,
   policyForMode,
@@ -116,30 +116,30 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-// ---- 引擎（红线 6：只用免费引擎）----
+// ---- 引擎 ----
 
-/** 实测本地模型按视频标题归类不准；填了 Key 时 B 站整理会优先用 Key，这句话只在轮到本地模型时出现 */
+/** 实测本地模型按视频标题归类不准，这句话只在轮到本地模型时出现 */
 const LOCAL_MODEL_NOTE = 'Chrome 本地模型按视频标题归类不够准，建议在设置里填写自己的 API Key。';
 
-let freeOrder: EngineId[] = [];
+let engineOrder: EngineId[] = [];
 
 async function refreshBiliEngine() {
   try {
-    freeOrder = await freeEngineOrder(engines);
+    engineOrder = (await planEngines(engines)).order;
   } catch {
-    freeOrder = [];
+    engineOrder = [];
   }
   const el = $('bili-engine');
-  if (freeOrder.length === 0) {
-    el.textContent = 'Bilibili 整理目前只支持 Chrome 本地模型或自己的 API Key';
+  if (engineOrder.length === 0) {
+    el.textContent = '还没有可用的 AI 引擎。请到设置里填写自己的 API Key，或者下载 Chrome 本地模型';
     el.className = 'msg err';
   } else {
-    const rest = freeOrder.slice(1).map((id) => ENGINE_LABELS[id]);
+    const rest = engineOrder.slice(1).map((id) => ENGINE_LABELS[id]);
     el.textContent =
-      `B 站整理将使用：${ENGINE_LABELS[freeOrder[0]]}` +
+      `B 站整理将使用：${ENGINE_LABELS[engineOrder[0]]}` +
       (rest.length ? `；失败时改用 ${rest.join('、')}` : '') +
-      '。不会使用账户积分。' +
-      (freeOrder[0] === 'local' ? LOCAL_MODEL_NOTE : '');
+      '。' +
+      (engineOrder[0] === 'local' ? LOCAL_MODEL_NOTE : '');
     el.className = 'msg';
   }
   updatePlanButton();
@@ -173,15 +173,22 @@ async function runBili(task: () => Promise<void>) {
 
 // ---- 1. 连接、列收藏夹 ----
 
-function selectedIds(): number[] {
-  return Array.from(document.querySelectorAll<HTMLInputElement>('#bili-folder-list input[type="checkbox"]'))
-    .filter((c) => c.checked)
-    .map((c) => Number(c.value));
+type FolderRole = 'none' | 'pile' | 'category';
+
+function folderRoles(): { id: number; role: FolderRole }[] {
+  return Array.from(document.querySelectorAll<HTMLSelectElement>('#bili-folder-list select')).map((s) => ({
+    id: Number(s.dataset.folderId),
+    role: s.value as FolderRole,
+  }));
 }
+/** 参与整理的收藏夹：只有它们会被读取和写入 */
+const selectedIds = () => folderRoles().filter((r) => r.role !== 'none').map((r) => r.id);
+/** 其中要打散重新归类的 */
+const pileIds = () => folderRoles().filter((r) => r.role === 'pile').map((r) => r.id);
 
 function updatePlanButton() {
   if (biliRunning) return;
-  button('bili-plan-btn').disabled = freeOrder.length === 0 || selectedIds().length === 0;
+  button('bili-plan-btn').disabled = engineOrder.length === 0 || pileIds().length === 0;
 }
 
 function renderFolders(folders: BiliFolder[]) {
@@ -190,9 +197,20 @@ function renderFolders(folders: BiliFolder[]) {
   for (const f of folders) {
     const row = document.createElement('label');
     row.className = 'folder';
-    const box = document.createElement('input');
-    box.type = 'checkbox';
-    box.value = String(f.id);
+    // 每个收藏夹要用户说清楚怎么对待，默认不参与。名字不能当分类的（默认收藏夹）只能选「打散」
+    const box = document.createElement('select');
+    box.dataset.folderId = String(f.id);
+    const roles: [FolderRole, string][] = [
+      ['none', '不参与'],
+      ['pile', '打散重新归类'],
+    ];
+    if (policy.displayTitle(f).trim()) roles.push(['category', '保留为分类']);
+    for (const [value, label] of roles) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      box.append(option);
+    }
     box.addEventListener('change', updatePlanButton);
     const name = document.createElement('span');
     name.textContent = f.isDefault ? `${f.title}（默认收藏夹）` : f.title;
@@ -218,7 +236,7 @@ button('bili-connect-btn').addEventListener('click', () => {
     setMsg('正在读取收藏夹…');
     const folders = await listSelectableFolders(deps, policy);
     renderFolders(folders);
-    setMsg(folders.length ? `读到 ${folders.length} 个收藏夹，勾选要整理的` : '没有可以整理的收藏夹');
+    setMsg(folders.length ? `读到 ${folders.length} 个收藏夹，给要整理的选一种处理方式` : '没有可以整理的收藏夹');
   });
 });
 
@@ -241,7 +259,11 @@ function setProgress(done: number, total: number) {
 button('bili-plan-btn').addEventListener('click', () => {
   if (biliRunning) return;
   const ids = selectedIds();
-  if (ids.length === 0) return setMsg('请至少勾选一个收藏夹', true);
+  if (ids.length === 0) return setMsg('请至少选一个要整理的收藏夹', true);
+  const piles = pileIds();
+  if (piles.length === 0) {
+    return setMsg('请至少把一个收藏夹设为「打散重新归类」：只有它里面的视频会被重新分配', true);
+  }
   const granted = requestBiliAccess();
   const controller = new AbortController();
   abortController = controller;
@@ -251,9 +273,10 @@ button('bili-plan-btn').addEventListener('click', () => {
     setMsg('');
     show('bili-working', true);
     $<HTMLProgressElement>('bili-progress').removeAttribute('value');
-    $('bili-progress-text').textContent = '正在读取勾选的收藏夹…';
+    $('bili-progress-text').textContent = '正在读取选中的收藏夹…';
     try {
       const result = await generateBiliPlan(deps, policy, engines, ids, {
+        piles,
         signal: controller.signal,
         onStage: (stage) => stage === 'model' && setProgress(0, 0),
         onProgress: setProgress,
@@ -261,7 +284,7 @@ button('bili-plan-btn').addEventListener('click', () => {
       renderPlan(result);
     } catch (e) {
       if (controller.signal.aborted) return setMsg('已取消，收藏夹没有被改动');
-      if (e instanceof NoEngineError || e instanceof EngineChangedError) {
+      if (e instanceof NoEngineError) {
         await refreshBiliEngine();
         return setMsg(e.message, true);
       }
@@ -290,12 +313,12 @@ function renderPlan(result: BiliGenerateResult) {
 
   const notes: string[] = [];
   if (lib.skipped.duplicates > 0) {
-    notes.push(`${lib.skipped.duplicates} 个视频同时在多个勾选的收藏夹里，这次不整理它们`);
+    notes.push(`${lib.skipped.duplicates} 个视频同时在多个选中的收藏夹里，这次不整理它们`);
   }
   if (lib.skipped.invalid > 0) notes.push(`${lib.skipped.invalid} 个失效视频，不参与整理`);
   for (const f of fallbacks) notes.push(`${ENGINE_LABELS[f.engineId]}失败（${f.error}），已改用下一档`);
 
-  if (lib.videos.length === 0) return setMsg('勾选的收藏夹里没有可以整理的视频', false, notes);
+  if (lib.videos.length === 0) return setMsg('选中的收藏夹里没有可以整理的视频', false, notes);
   if (plan.moves.length === 0) {
     return setMsg(`AI（${engineId ? ENGINE_LABELS[engineId] : '未知'}）认为这些收藏夹已经很整齐，没有需要移动的视频`, false, [
       ...notes,
@@ -303,10 +326,30 @@ function renderPlan(result: BiliGenerateResult) {
     ]);
   }
 
-  $('bili-plan-summary').textContent =
+  // 用自己的 Key 时写出模型名：同一个 Key 换个模型结果可以差很多，排查「这次怎么分成这样」时要先知道是谁分的
+  const summary = $('bili-plan-summary');
+  summary.textContent =
     `${plan.moves.length} 个视频待移动` +
     (plan.createFolders.length ? `，新建 ${plan.createFolders.length} 个收藏夹` : '') +
     (engineId ? ` · 由${ENGINE_LABELS[engineId]}生成` : '');
+  if (engineId === 'byok') {
+    void getSettings().then((s) => {
+      if (s.byok?.model) summary.textContent += `（${s.byok.model}）`;
+    });
+  }
+
+  const staying = lib.videos.length - plan.moves.length;
+  if (staying > 0) notes.push(`${staying} 个视频没有合适的去处或看不出主题，留在原收藏夹不动`);
+
+  // 几乎所有视频都进了同一个收藏夹，等于没分类：多半是模型这次答坏了，别让用户照着应用
+  const perTarget = new Map<number | string, number>();
+  for (const m of plan.moves) perTarget.set(m.toFolderId, (perTarget.get(m.toFolderId) ?? 0) + 1);
+  const biggest = Math.max(...perTarget.values());
+  if (plan.moves.length >= 6 && biggest / plan.moves.length >= 0.8) {
+    notes.unshift(
+      `这个方案把 ${plan.moves.length} 个视频里的 ${biggest} 个放进了同一个收藏夹，多半不是你想要的结果。建议点「放弃」后重新生成，或在设置里换一个引擎`,
+    );
+  }
 
   const noteList = $('bili-notes');
   noteList.textContent = '';

@@ -21,15 +21,15 @@ npm run build
 
 - **改了写书签的代码**（`extension/src/bookmarks.ts` 或任何调用 `chrome.bookmarks.create/move/remove` 的地方）：必须有单元测试断言「应用后撤销，书签树与之前完全一致」和「中途失败后仍可撤销」。合并前交给 `reviewer` 审。
 - **改了 prompt 或 `shared/src/plan.ts`**：跑 `prompt-eval`（见同名 skill），和改动前的命中率比较，不能下降。
-- **改了引擎选择**（`extension/src/ai/resolve.ts`）：确认未登录时不会走到积分档；确认每个结果都带着所用引擎的标识。
-- **改了 `worker/`**：`npm run dev:worker` 起本地后端，用 curl 走一遍受影响的端点。不部署。
+- **改了引擎选择**（`extension/src/ai/resolve.ts`）：确认顺序是 自己的 Key → 本地模型，设置里指定某一档时不降级；确认每个结果都带着所用引擎的标识。
+- **改了 `worker/public` 的页面**：在浏览器里打开对应的 html 看一遍。不部署。
 - **改了 `manifest.json`**：检查没有新增非必要的 `permissions`；主机权限只能放在 `optional_host_permissions`。
 
 ## 3. 需要用户在隔离 profile 里确认的检查项
 
 自动检查覆盖不到浏览器里的真实行为。涉及界面或 Chrome API 的改动，把下面相关的几条列给用户，请他们在 `npm run dev:chrome` 的浏览器里操作并反馈（环境怎么起见 `dev-env` skill）：
 
-1. 灌入 `zh` fixture，不登录。
+1. 灌入 `zh` fixture。
 2. 手动收藏一个新网页：出现分类建议，点「采纳」后书签进了建议的文件夹。
 3. 一键整理：出现预览，逐条显示「原位置 → 新位置」，并标明用的是哪个引擎。
 4. 应用，然后撤销。在调试页用「与上次导出比较」确认与整理前完全一致。
