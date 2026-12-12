@@ -2,11 +2,10 @@
 // 从插件页面直接发的写请求返回过 412，所以默认改为在用户已打开的 bilibili.com 标签页里发（不改写任何请求头）。
 // 报告里不放 mid、用户名、csrf、cookie，也不列非 [test] 收藏夹的标题；mid 只在内存里用来调接口。
 import { BiliError, createBiliClient, isTestFolder, type BiliFolder, type BiliItem } from '../bilibili/api';
-import { createTabFetch, findBiliTab, readCsrfInTab } from '../bilibili/transport';
+import { BILI_ORIGINS, createTabFetch, findBiliTab, readCsrfInTab } from '../bilibili/transport';
 
 const TEMP_TITLE = '[test] 摸底临时';
 const TEMP_ID_PLACEHOLDER = '<新建后得到的 id>';
-const BILI_ORIGINS = ['https://api.bilibili.com/*', 'https://www.bilibili.com/*'];
 
 type Transport = 'tab' | 'direct';
 const TRANSPORT_LABEL: Record<Transport, string> = {
@@ -232,11 +231,13 @@ async function collect(lines: string[], flush: () => void, dryRun: boolean, tran
   let getCsrf = getCsrfByCookies;
   let fetchImpl: typeof fetch | undefined;
   if (transport === 'tab') {
-    const tabId = await findBiliTab();
-    if (tabId === undefined) {
-      lines.push('没有打开的 www.bilibili.com 标签页，请先打开一个（保持登录）再运行');
+    const tab = await findBiliTab();
+    if (!tab) {
+      lines.push('没有打开的 B 站页面（bilibili.com 的任何页面都行），请先打开一个（保持登录）再运行');
       return;
     }
+    const { tabId } = tab;
+    lines.push(`请求从这个页面发出：${tab.host}`);
     // 读和写（包括收尾）都走这个标签页，避免同一次摸底里混用两种发送方式
     fetchImpl = createTabFetch(tabId);
     getCsrf = () => readCsrfInTab(tabId);

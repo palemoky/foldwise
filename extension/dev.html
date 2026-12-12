@@ -88,7 +88,7 @@
       只会操作名字带 [test] 的收藏夹。
     </p>
     <p>
-      发送方式选「在 bilibili.com 标签页里发」时，需要先在这个 profile 里开着一个 www.bilibili.com 的标签页（保持登录），
+      发送方式选「在 bilibili.com 标签页里发」时，需要先在这个 profile 里开着一个 B 站页面（bilibili.com 的任何页面都行，保持登录），
       所有请求都在那个标签页里发出，csrf 也从那里读；点运行时会请求 scripting 权限和 bilibili.com 的访问权限。
       选「从插件页面直接发」时，点运行会请求 cookies 权限（用来读取 csrf）和 bilibili.com 的访问权限；已知这种方式的写请求返回 HTTP 412。
     </p>
@@ -107,10 +107,29 @@
     <p id="biliw-status" class="muted"></p>
     <textarea id="biliw-out" readonly placeholder="结果会显示在这里，跑完后复制给 Claude"></textarea>
 
+    <h2>Bilibili 整理（只限 [test] 收藏夹）</h2>
+    <p>
+      读出名字带 [test] 的收藏夹里的全部视频，交给免费引擎（本地模型或自己的 API Key，不用账户积分）归类，生成预览；
+      发给模型的只有视频标题、链接和收藏夹名。新建的收藏夹名字都会加上 [test] 前缀。
+    </p>
+    <p>
+      需要先在这个 profile 里开着一个 B 站页面（bilibili.com 的任何页面都行，保持登录），所有请求都在那个标签页里发出；
+      点按钮时会请求 scripting 权限和 bilibili.com 的访问权限。应用前会先把撤销记录存好；撤销会把视频移回原收藏夹，
+      但会排到最前，不恢复原来的顺序。
+    </p>
+    <p><label><input id="bilio-real" type="checkbox" /> 真的应用（不勾选只看预览）</label></p>
+    <button id="bilio-plan">生成方案</button>
+    <button id="bilio-apply">应用</button>
+    <button id="bilio-undo" class="secondary">撤销上一次</button>
+    <button id="bilio-copy" class="secondary">复制结果</button>
+    <p id="bilio-status" class="muted"></p>
+    <textarea id="bilio-out" readonly placeholder="结果会显示在这里，跑完后复制给 Claude"></textarea>
+
     <script type="module" src="/src/dev/panel.ts"></script>
     <script type="module" src="/src/dev/eval-panel.ts"></script>
     <script type="module" src="/src/dev/spike.ts"></script>
     <script type="module" src="/src/dev/bili-spike.ts"></script>
     <script type="module" src="/src/dev/bili-write-spike.ts"></script>
+    <script type="module" src="/src/dev/bili-organize-panel.ts"></script>
   </body>
 </html>

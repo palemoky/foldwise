@@ -86,9 +86,29 @@ export function createTabFetch(tabId: number): typeof fetch {
   };
 }
 
-export async function findBiliTab(): Promise<number | undefined> {
-  const tabs = await chrome.tabs.query({ url: 'https://www.bilibili.com/*' });
-  return tabs.find((t) => t.id !== undefined)?.id;
+/** 申请权限和查找标签页用同一个范围：bilibili.com 的任何子域名（www、space、t、live…），api 也在内 */
+export const BILI_ORIGINS = ['https://*.bilibili.com/*'];
+
+function hostOf(url: string | undefined): string {
+  try {
+    return new URL(url ?? '').host;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 找一个开着的 B 站页面。任何子域名都行；有 www 的优先（实测过的就是它），其次是已经加载完的。
+ * 返回 host 只为了让调用方在报告里写明用的是哪个页面
+ */
+export async function findBiliTab(): Promise<{ tabId: number; host: string } | undefined> {
+  const tabs = await chrome.tabs.query({ url: BILI_ORIGINS });
+  const score = (t: chrome.tabs.Tab) =>
+    (hostOf(t.url) === 'www.bilibili.com' ? 2 : 0) + (t.status === 'complete' || t.status === undefined ? 1 : 0);
+  const best = tabs
+    .filter((t) => t.id !== undefined)
+    .sort((x, y) => score(y) - score(x))[0];
+  return best ? { tabId: best.id!, host: hostOf(best.url) } : undefined;
 }
 
 /** 返回值是登录凭证的一部分：调用方不得把它写进日志或错误信息 */

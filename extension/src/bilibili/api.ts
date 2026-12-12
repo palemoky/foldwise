@@ -39,6 +39,11 @@ export interface BiliDeps {
   dryRun?: boolean;
   /** 每个写请求发出前（dry-run 时是「本来会发」）回调一次；params 里的 csrf 已替换成 '<csrf>' */
   onWrite?: (info: { path: string; params: Record<string, string>; dryRun: boolean }) => void;
+  /**
+   * 之前由我们新建、记在撤销快照里的收藏夹 id，和本实例 createFolder 建出来的同等对待（允许删除）。
+   * 撤销常常发生在另一个页面会话里，新实例自己不知道哪些收藏夹是我们建的
+   */
+  ownedFolderIds?: number[];
 }
 
 const BASE = 'https://api.bilibili.com';
@@ -131,8 +136,8 @@ export function createBiliClient(deps: BiliDeps = {}) {
   }
 
   const dryRun = deps.dryRun ?? true;
-  // 只有本实例真的建出来的收藏夹才允许删，防止误删用户手动建的同名 [test] 收藏夹
-  const createdIds = new Set<number>();
+  // 只有本实例真的建出来（或撤销快照里记着是我们建）的收藏夹才允许删，防止误删用户手动建的同名 [test] 收藏夹
+  const createdIds = new Set<number>(deps.ownedFolderIds ?? []);
 
   /** 防止 csrf 经由服务端回显或底层异常混进错误信息 */
   function scrub(e: unknown, csrf: string): unknown {
@@ -254,7 +259,7 @@ export function createBiliClient(deps: BiliDeps = {}) {
       });
     },
 
-    /** 只能删本实例用 createFolder 建出来、而且已经清空的 [test] 收藏夹 */
+    /** 只能删本实例用 createFolder 建出来（或经 ownedFolderIds 传入）、而且已经清空的 [test] 收藏夹 */
     async deleteFolder(mid: number, folderId: number): Promise<void> {
       if (!createdIds.has(folderId)) {
         throw new BiliError(`收藏夹 ${folderId} 不是本次用 createFolder 新建的，已拒绝删除`);

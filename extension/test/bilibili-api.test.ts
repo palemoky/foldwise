@@ -189,6 +189,7 @@ function writeSetup(opts: {
   csrf?: string | undefined;
   noCsrf?: boolean;
   postResponse?: (path: string) => unknown;
+  ownedFolderIds?: number[];
 }) {
   const calls: Call[] = [];
   const sleeps: number[] = [];
@@ -213,6 +214,7 @@ function writeSetup(opts: {
     onWrite: (info) => writes.push(info),
   };
   if (opts.dryRun !== undefined) deps.dryRun = opts.dryRun;
+  if (opts.ownedFolderIds) deps.ownedFolderIds = opts.ownedFolderIds;
   if (!opts.noCsrf) deps.getCsrf = async () => ('csrf' in opts ? opts.csrf : CSRF);
   const client = createBiliClient(deps);
   const posts = () => calls.filter((c) => c.init?.method === 'POST');
@@ -319,6 +321,16 @@ describe('写操作：请求形态', () => {
   });
 });
 
+describe('写操作：ownedFolderIds', () => {
+  it('传入的 id 和本实例新建的同等对待：新实例可以删快照里记着的空 [test] 收藏夹', async () => {
+    const { client, posts } = writeSetup({ dryRun: false, folders: [TEST_A, NEW_TEMP], ownedFolderIds: [900] });
+    await client.deleteFolder(MID, 900);
+    const [p] = posts();
+    expect(p.url).toBe('https://api.bilibili.com/x/v3/fav/folder/del');
+    expect(Object.fromEntries(bodyOf(p))).toEqual({ media_ids: '900', csrf: CSRF });
+  });
+});
+
 describe('写操作：保护（都不发 POST）', () => {
   async function expectRejected(run: (s: ReturnType<typeof writeSetup>) => Promise<unknown>, folders: Folder[]) {
     const s = writeSetup({ dryRun: false, folders });
@@ -378,6 +390,26 @@ describe('写操作：保护（都不发 POST）', () => {
     const err = await s.client.deleteFolder(MID, 900).catch((e) => e);
     expect(err).toBeInstanceOf(BiliError);
     expect(s.posts()).toHaveLength(1);
+  });
+  it('ownedFolderIds 不放宽其余保护：非空、不带 [test]、不在列表里都拒绝', async () => {
+    const a = writeSetup({ dryRun: false, folders: [{ ...NEW_TEMP, title: '摸底临时' }], ownedFolderIds: [900] });
+    expect(await a.client.deleteFolder(MID, 900).catch((e) => e)).toBeInstanceOf(BiliError);
+    const b = writeSetup({ dryRun: false, folders: [{ ...NEW_TEMP, media_count: 2 }], ownedFolderIds: [900] });
+    expect(await b.client.deleteFolder(MID, 900).catch((e) => e)).toBeInstanceOf(BiliError);
+    const c = writeSetup({ dryRun: false, folders: [TEST_A], ownedFolderIds: [900] });
+    expect(await c.client.deleteFolder(MID, 900).catch((e) => e)).toBeInstanceOf(BiliError);
+    for (const s of [a, b, c]) expect(s.posts()).toHaveLength(0);
+  });
+  it('ownedFolderIds 之外的 id 照样拒绝删除', async () => {
+    const s = writeSetup({ dryRun: false, folders: [TEST_B, NEW_TEMP], ownedFolderIds: [900] });
+    expect(await s.client.deleteFolder(MID, 12).catch((e) => e)).toBeInstanceOf(BiliError);
+    expect(s.posts()).toHaveLength(0);
+  });
+  it('ownedFolderIds 在 dry-run 下也不发 POST', async () => {
+    const s = writeSetup({ folders: [NEW_TEMP], ownedFolderIds: [900] });
+    await s.client.deleteFolder(MID, 900);
+    expect(s.posts()).toHaveLength(0);
+    expect(s.writes.map((w) => [w.path, w.dryRun])).toEqual([['/x/v3/fav/folder/del', true]]);
   });
   it('dry-run 下保护照样执行', async () => {
     const s = writeSetup({ folders: [TEST_A, REAL] });

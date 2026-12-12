@@ -6,7 +6,7 @@ type Injection = { target: { tabId: number }; world: string; func: unknown; args
 /** 手写的假 chrome：executeScript 不真的执行 func，只记录参数并返回预设结果 */
 function stubChrome(opts: {
   execute?: (inj: Injection) => unknown;
-  tabs?: { id?: number }[];
+  tabs?: { id?: number; url?: string; status?: string }[];
 }) {
   const injections: Injection[] = [];
   const queries: unknown[] = [];
@@ -122,13 +122,32 @@ describe('createTabFetch', () => {
 });
 
 describe('findBiliTab', () => {
-  it('有标签页时返回第一个的 id', async () => {
-    const { queries } = stubChrome({ tabs: [{ id: 21 }, { id: 22 }] });
-    expect(await findBiliTab()).toBe(21);
-    expect(queries).toEqual([{ url: 'https://www.bilibili.com/*' }]);
+  it('按泛域名查找，返回标签页 id 和它的 host', async () => {
+    const { queries } = stubChrome({ tabs: [{ id: 21, url: 'https://space.bilibili.com/1/favlist', status: 'complete' }] });
+    expect(await findBiliTab()).toEqual({ tabId: 21, host: 'space.bilibili.com' });
+    expect(queries).toEqual([{ url: ['https://*.bilibili.com/*'] }]);
   });
-  it('没有标签页时返回 undefined', async () => {
+  it('有 www 的优先，其次是加载完的', async () => {
+    stubChrome({
+      tabs: [
+        { id: 1, url: 'https://t.bilibili.com/', status: 'complete' },
+        { id: 2, url: 'https://www.bilibili.com/video/BV1', status: 'loading' },
+        { id: 3, url: 'https://www.bilibili.com/', status: 'complete' },
+      ],
+    });
+    expect((await findBiliTab())?.tabId).toBe(3);
+    stubChrome({
+      tabs: [
+        { id: 1, url: 'https://t.bilibili.com/', status: 'loading' },
+        { id: 2, url: 'https://live.bilibili.com/', status: 'complete' },
+      ],
+    });
+    expect((await findBiliTab())?.tabId).toBe(2);
+  });
+  it('没有标签页、或标签页没有 id 时返回 undefined', async () => {
     stubChrome({ tabs: [] });
+    expect(await findBiliTab()).toBeUndefined();
+    stubChrome({ tabs: [{ url: 'https://www.bilibili.com/' }] });
     expect(await findBiliTab()).toBeUndefined();
   });
 });
