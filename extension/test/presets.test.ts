@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BYOK_PRESETS, findPreset, switchProvider } from '../src/ai/presets';
+import { BYOK_PRESETS, findPreset, retargetBaseUrl, switchProvider } from '../src/ai/presets';
 
 describe('BYOK 预设', () => {
   it('地址都是有效网址、不带结尾斜杠、互不重复，且不是 Anthropic 格式', () => {
@@ -37,5 +37,50 @@ describe('BYOK 预设', () => {
     const deepseek = findPreset('https://api.deepseek.com')!;
     const r = switchProvider({}, { baseUrl: '', apiKey: 'x', model: 'y' }, deepseek);
     expect(r).toEqual({ drafts: {}, apiKey: '', model: 'deepseek-flash' });
+  });
+
+  describe('手动改接口地址', () => {
+    const form = (baseUrl: string, apiKey = 'sk-openai', model = 'gpt-x') => ({ baseUrl, apiKey, model });
+
+    it('换了 origin：Key 不跟过去，记回原地址名下', () => {
+      const r = retargetBaseUrl({}, 'https://api.openai.com/v1', form('https://openrouter.ai/api/v1'));
+      expect(r.apiKey).toBe('');
+      expect(r.keyDropped).toBe(true);
+      expect(r.model).toBe('gpt-x');
+      expect(r.drafts['https://api.openai.com/v1']).toEqual({ apiKey: 'sk-openai', model: 'gpt-x' });
+    });
+
+    it('改成不是网址的内容同样清掉 Key', () => {
+      const r = retargetBaseUrl({}, 'https://api.openai.com/v1', form('evil'));
+      expect(r.apiKey).toBe('');
+      expect(r.keyDropped).toBe(true);
+    });
+
+    it('新地址存过 Key：取出它自己的（同 origin 不同路径也算）', () => {
+      const drafts = { 'https://openrouter.ai/api/v1': { apiKey: 'sk-or', model: 'm-or' } };
+      const exact = retargetBaseUrl(drafts, 'https://api.openai.com/v1', form('https://openrouter.ai/api/v1/'));
+      expect(exact).toMatchObject({ apiKey: 'sk-or', model: 'm-or', keyDropped: false });
+      const sameOrigin = retargetBaseUrl(drafts, 'https://api.openai.com/v1', form('https://openrouter.ai/api/v2'));
+      expect(sameOrigin.apiKey).toBe('sk-or');
+    });
+
+    it('同一个 origin 下改路径、或 Key 先填还没有地址：保留 Key', () => {
+      const path = retargetBaseUrl({}, 'https://api.openai.com/v1', form('https://api.openai.com/v2'));
+      expect(path).toEqual({ drafts: {}, apiKey: 'sk-openai', model: 'gpt-x', keyDropped: false });
+      const keyFirst = retargetBaseUrl({}, '', form('https://api.openai.com/v1'));
+      expect(keyFirst.apiKey).toBe('sk-openai');
+    });
+
+    it('改走再改回来，Key 还在', () => {
+      const away = retargetBaseUrl({}, 'https://api.openai.com/v1', form('https://example.com/v1'));
+      const back = retargetBaseUrl(away.drafts, 'https://example.com/v1', form('https://api.openai.com/v1', away.apiKey, away.model));
+      expect(back.apiKey).toBe('sk-openai');
+      expect(back.keyDropped).toBe(false);
+    });
+
+    it('http 和 https、不同端口算不同的地址', () => {
+      expect(retargetBaseUrl({}, 'https://api.openai.com/v1', form('http://api.openai.com/v1')).apiKey).toBe('');
+      expect(retargetBaseUrl({}, 'http://localhost:11434/v1', form('http://localhost:8080/v1')).apiKey).toBe('');
+    });
   });
 });

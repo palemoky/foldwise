@@ -51,3 +51,43 @@ export function switchProvider(
   const saved = next[to.baseUrl];
   return { drafts: next, apiKey: saved?.apiKey ?? '', model: saved?.model || to.defaultModel || '' };
 }
+
+/** 接口地址的 origin；不是有效网址时为空串 */
+function originOf(url: string): string {
+  try {
+    return new URL(url.trim()).origin;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 设置页里手动改了接口地址（不经过下拉框）：地址换了 origin，表单里的 Key 就不再属于它。
+ * 把 Key 记回原地址名下，取出新地址名下存过的；没存过就清空，不能把上一家的 Key 发给新地址。
+ *
+ * `owner` 是表单里这把 Key 所属的接口地址。为空（或不是网址）说明 Key 是先填的、还不属于任何地址，保留。
+ * 同一个 origin 下只改路径（/v1 → /v2）也保留。模型名不是机密，新地址没存过时不动它。
+ */
+export function retargetBaseUrl(
+  drafts: Record<string, ProviderDraft>,
+  owner: string,
+  form: { baseUrl: string; apiKey: string; model: string },
+): { drafts: Record<string, ProviderDraft>; apiKey: string; model: string; keyDropped: boolean } {
+  const fromOrigin = originOf(owner);
+  const toOrigin = originOf(form.baseUrl);
+  if (!fromOrigin || fromOrigin === toOrigin) {
+    return { drafts, apiKey: form.apiKey, model: form.model, keyDropped: false };
+  }
+  const next = { ...drafts };
+  if (form.apiKey.trim()) next[normalize(owner)] = { apiKey: form.apiKey.trim(), model: form.model.trim() };
+  // 先按完整地址找，再找同一个 origin 下存过的
+  const saved =
+    next[normalize(form.baseUrl)] ??
+    (toOrigin ? Object.entries(next).find(([url]) => originOf(url) === toOrigin)?.[1] : undefined);
+  return {
+    drafts: next,
+    apiKey: saved?.apiKey ?? '',
+    model: saved?.model || form.model,
+    keyDropped: !!form.apiKey.trim() && !saved?.apiKey,
+  };
+}

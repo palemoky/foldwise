@@ -1,5 +1,5 @@
 import { listByokModels, testByokConfig } from './ai/byok';
-import { BYOK_PRESETS, findPreset, switchProvider } from './ai/presets';
+import { BYOK_PRESETS, findPreset, retargetBaseUrl, switchProvider } from './ai/presets';
 import { getSettings, saveSettings } from './ai/settings';
 import type { ByokConfig, ProviderDraft, Settings } from './ai/settings';
 
@@ -13,6 +13,8 @@ const msg = $('byok-msg');
 
 /** 每个接口地址名下的 Key 和模型名：已保存的，加上这次打开页面后填了还没保存的 */
 let drafts: Record<string, ProviderDraft> = {};
+/** 表单里这把 Key 所属的接口地址。接口地址换了 origin 时 Key 不能跟过去，见 retarget */
+let keyOwner = '';
 
 function say(text: string, kind: 'ok' | 'err' | '' = '') {
   msg.textContent = text;
@@ -36,6 +38,22 @@ function syncPreset() {
 }
 
 /**
+ * 接口地址被手动改到另一家时换掉表单里的 Key，避免把上一家的 Key 发给新地址。
+ * 返回 false 表示刚清掉了一把 Key，调用方应停下来让用户看到。
+ */
+function retarget(): boolean {
+  const next = retargetBaseUrl(drafts, keyOwner, { baseUrl: baseUrl.value, apiKey: apiKey.value, model: model.value });
+  drafts = next.drafts;
+  apiKey.value = next.apiKey;
+  model.value = next.model;
+  keyOwner = baseUrl.value;
+  if (!next.keyDropped) return true;
+  $<HTMLDataListElement>('model-list').replaceChildren();
+  say('接口地址换成了另一家，原来的 Key 不会发给它。请填这一家的 Key', 'err');
+  return false;
+}
+
+/**
  * 申请该域名的访问权限。必须在点击处理函数里同步调用（不能先 await 别的），
  * 否则会丢失用户手势，Chrome 会直接拒绝弹窗。
  */
@@ -51,6 +69,8 @@ function requestHost(config: ByokConfig): Promise<boolean> | null {
 }
 
 async function withPermission(action: (config: ByokConfig) => Promise<void>) {
+  // 正常情况下输入框的 change 事件已经处理过；这里再查一次，保证发出去的 Key 一定属于这个地址
+  if (!retarget()) return;
   const config = readConfig();
   const pending = requestHost(config);
   if (!pending) return;
@@ -72,6 +92,7 @@ function fill(settings: Settings) {
     apiKey.value = settings.byok.apiKey;
     model.value = settings.byok.model;
   }
+  keyOwner = baseUrl.value;
   syncPreset();
 }
 
@@ -89,11 +110,14 @@ preset.addEventListener('change', () => {
   baseUrl.value = chosen.baseUrl;
   apiKey.value = next.apiKey;
   model.value = next.model;
+  keyOwner = chosen.baseUrl;
   say('');
   // 上一家的模型列表对这一家没有意义
   $<HTMLDataListElement>('model-list').replaceChildren();
 });
 baseUrl.addEventListener('input', syncPreset);
+// 用 change 而不是 input：逐字输入时中间状态的地址不算换服务商。点按钮前输入框先失焦，change 先于 click
+baseUrl.addEventListener('change', retarget);
 
 $('toggle-key').addEventListener('click', (e) => {
   const show = apiKey.type === 'password';
@@ -147,6 +171,7 @@ $('clear').addEventListener('click', async () => {
   await saveSettings({ byok: undefined, byokSaved: undefined });
   drafts = {};
   baseUrl.value = apiKey.value = model.value = '';
+  keyOwner = '';
   syncPreset();
   say('已清除所有服务商的 Key', 'ok');
 });
