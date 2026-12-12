@@ -59,9 +59,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+// 顶层是容器（书签栏），不是分类目标；候选文件夹在它下面
 const folderTree: FolderNode[] = [
-  { id: '1', title: 'Work', children: [{ id: '2', title: 'Dev' }] },
-  { id: '3', title: 'Life' },
+  {
+    id: 'bar',
+    title: 'Bar',
+    children: [
+      { id: '1', title: 'Work', children: [{ id: '2', title: 'Dev' }] },
+      { id: '3', title: 'Life' },
+    ],
+  },
 ];
 
 function bookmarks(n: number, title = 'Some bookmark title'): BookmarkMeta[] {
@@ -76,7 +83,7 @@ function bookmarks(n: number, title = 'Some bookmark title'): BookmarkMeta[] {
 /** 从 organize prompt 里取出这一批的书签 id */
 function idsIn(prompt: string): string[] {
   const lines = prompt.split('\n');
-  const start = lines.indexOf('Bookmarks (id | title | host):');
+  const start = lines.indexOf('Bookmarks (id | title | host | current folder):');
   return lines.slice(start + 1).map((l) => l.split(' | ')[0]).filter(Boolean);
 }
 
@@ -160,13 +167,13 @@ describe('classify', () => {
   });
 });
 
-describe('organize', () => {
+describe('organize（batch 策略）', () => {
   it('小窗口下自动用更小的批，结果合并正确', async () => {
     cfg.reply = organizeReply;
     cfg.contextWindow = 2500;
     const input = bookmarks(30);
     const progress: [number, number][] = [];
-    const plan = await createLocalEngine().organize(
+    const plan = await createLocalEngine({ organizeStrategy: 'batch' }).organize(
       { bookmarks: input, folderTree },
       { onProgress: (d, t) => progress.push([d, t]) },
     );
@@ -195,7 +202,7 @@ describe('organize', () => {
 
   it('调用方传的 batchSize 更小时用它', async () => {
     cfg.reply = organizeReply;
-    await createLocalEngine().organize({ bookmarks: bookmarks(10), folderTree }, { batchSize: 3 });
+    await createLocalEngine({ organizeStrategy: 'batch' }).organize({ bookmarks: bookmarks(10), folderTree }, { batchSize: 3 });
     expect(prompts.map((p) => idsIn(p.text).length)).toEqual([3, 3, 3, 1]);
   });
 
@@ -203,7 +210,7 @@ describe('organize', () => {
     cfg.reply = organizeReply;
     cfg.measure = false;
     cfg.contextWindow = 1500;
-    await createLocalEngine().organize({ bookmarks: bookmarks(30), folderTree });
+    await createLocalEngine({ organizeStrategy: 'batch' }).organize({ bookmarks: bookmarks(30), folderTree });
     expect(prompts.length).toBeGreaterThan(1);
   });
 
@@ -213,7 +220,7 @@ describe('organize', () => {
     // 窗口很大，所以一开始整批发；但 prompt 只容得下 2 条书签
     cfg.maxChars = organizePrompt(input.slice(0, 2), folderTree).length + 5;
 
-    const plan = await createLocalEngine().organize({ bookmarks: input, folderTree }, { batchSize: 8 });
+    const plan = await createLocalEngine({ organizeStrategy: 'batch' }).organize({ bookmarks: input, folderTree }, { batchSize: 8 });
     expect(prompts.map((p) => idsIn(p.text).length)).toEqual([8, 4, 2, 2, 4, 2, 2]);
     expect(plan.moves.map((m) => m.bookmarkId).sort()).toEqual(input.map((b) => b.id).sort());
     // 四块各提出一个同名的新文件夹，合并后只剩一个，而且所有指向新文件夹的 move 都指向它
@@ -226,7 +233,7 @@ describe('organize', () => {
   it('单条也溢出时抛 EngineError', async () => {
     cfg.reply = organizeReply;
     cfg.maxChars = 10;
-    const err = await createLocalEngine()
+    const err = await createLocalEngine({ organizeStrategy: 'batch' })
       .organize({ bookmarks: bookmarks(3), folderTree }, { batchSize: 3 })
       .catch((e) => e);
     expect(err).toBeInstanceOf(EngineError);
@@ -236,7 +243,7 @@ describe('organize', () => {
 
   it('文件夹列表本身就超窗口时抛 EngineError，不发 prompt', async () => {
     cfg.contextWindow = 200;
-    const err = await createLocalEngine()
+    const err = await createLocalEngine({ organizeStrategy: 'batch' })
       .organize({ bookmarks: bookmarks(3), folderTree })
       .catch((e) => e);
     expect(err).toBeInstanceOf(EngineError);
@@ -252,7 +259,7 @@ describe('organize', () => {
         options?.signal?.addEventListener('abort', () => reject(options.signal!.reason));
         controller.abort();
       });
-    const err = await createLocalEngine()
+    const err = await createLocalEngine({ organizeStrategy: 'batch' })
       .organize({ bookmarks: bookmarks(3), folderTree }, { signal: controller.signal })
       .catch((e) => e);
     expect(err).toBe(controller.signal.reason);
@@ -284,5 +291,20 @@ describe('prepare', () => {
     create.mockRejectedValue(new DOMException('no gesture', 'NotAllowedError'));
     const err = await createLocalEngine().prepare().catch((e) => e);
     expect(err).toBeInstanceOf(EngineError);
+  });
+});
+
+describe('organize（默认：逐条）', () => {
+  it('每条书签单独发一次分类 prompt，结果汇总成方案', async () => {
+    cfg.reply = () => '{"topic":"x","folderId":"2","newFolderName":"","reason":"r"}';
+    const input = bookmarks(4);
+    const progress: [number, number][] = [];
+    const plan = await createLocalEngine().organize({ bookmarks: input, folderTree }, { onProgress: (d, t) => progress.push([d, t]) });
+    expect(prompts).toHaveLength(4);
+    expect(prompts.every((p) => p.text.includes('Bookmark title:'))).toBe(true);
+    expect(plan.createFolders).toEqual([]);
+    expect(plan.moves).toEqual(input.map((b) => ({ bookmarkId: b.id, toFolderId: '2' })));
+    expect(progress.at(-1)).toEqual([4, 4]);
+    expect(sessions.every((x) => x.destroyed)).toBe(true);
   });
 });

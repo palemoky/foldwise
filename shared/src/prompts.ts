@@ -12,10 +12,24 @@ export function flattenFolders(tree: FolderNode[], prefix = ''): { id: string; p
   });
 }
 
+/**
+ * 顶层文件夹：浏览器的「书签栏」「其他书签」这一层（跳过标题为空的根）。
+ * 它们是装东西的容器，不是分类——把书签「归入书签栏」等于没整理，所以不作为候选目标，
+ * 只用来放新建的文件夹。
+ */
+export function topLevelFolders(tree: FolderNode[]): FolderNode[] {
+  return tree.flatMap((node) => (node.title ? [node] : topLevelFolders(node.children ?? [])));
+}
+
+/** 可以作为分类目标的文件夹：顶层容器之下的所有文件夹，路径不带顶层容器的名字 */
+export function candidateFolders(tree: FolderNode[]): { id: string; path: string }[] {
+  return topLevelFolders(tree).flatMap((top) => flattenFolders(top.children ?? []));
+}
+
 export function folderList(tree: FolderNode[]): string {
-  return flattenFolders(tree)
-    .map((f) => `${f.id}: ${f.path}`)
-    .join('\n');
+  const list = candidateFolders(tree);
+  if (list.length === 0) return '(none yet)';
+  return list.map((f) => `${f.id}: ${f.path}`).join('\n');
 }
 
 /** 只取主机名：整理时不需要完整 URL，省 token 也少暴露信息 */
@@ -24,12 +38,22 @@ export function safeHost(url: string): string {
   return match ? match[1] : '';
 }
 
+// prompt 的三条规则各对应一类实测到的错误（2026-12-12，Chrome 本地模型，zh fixture）：
+// 选了上级而不是更具体的子文件夹；该新建时硬塞进沾点边的文件夹；把顶层的书签栏当成目标。
+// 改 prompt 后用调试页的「命中率评估」和改之前对比（见 prompt-eval skill）。
 export function classifyPrompt(input: ClassifyInput): string {
   return [
-    "You are a bookmark organizer. Given a bookmark and the user's folder list,",
-    'pick the best existing folder. Only if NO folder fits, suggest a new folder name.',
+    "You are a bookmark organizer. Decide which of the user's folders a bookmark belongs in.",
+    'Rules:',
+    '- First name the topic of the bookmark, then choose.',
+    '- A path like "A/B" means B is a subfolder of A. Choose the MOST SPECIFIC folder that fits:',
+    '  if a subfolder fits, choose the subfolder, not its parent.',
+    '- If no folder is about this topic, do NOT put it in a loosely related folder.',
+    '  Leave folderId empty and suggest a short new folder name for the topic instead.',
+    '- Write newFolderName in the same language as the bookmark title (Chinese title -> Chinese name).',
+    '- folderId must be copied from the list below, or be an empty string.',
     'Reply with ONLY a JSON object:',
-    '{"folderId": "<id, or empty string if suggesting a new folder>", "newFolderName": "<name, or empty string>", "reason": "<short reason in the same language as the bookmark title>"}',
+    '{"topic": "<topic of the bookmark, a few words>", "folderId": "<id from the list, or empty string>", "newFolderName": "<new folder name if folderId is empty, else empty string>", "reason": "<short reason in the same language as the bookmark title>"}',
     '',
     `Bookmark title: ${input.title}`,
     `Bookmark URL: ${input.url}`,
@@ -39,33 +63,44 @@ export function classifyPrompt(input: ClassifyInput): string {
   ].join('\n');
 }
 
+// topic 放在最前面：模型按顺序生成，先说出主题再选文件夹，比直接选更准
 export const CLASSIFY_SCHEMA = {
   type: 'object',
   properties: {
+    topic: { type: 'string' },
     folderId: { type: 'string' },
     newFolderName: { type: 'string' },
     reason: { type: 'string' },
   },
-  required: ['folderId', 'newFolderName', 'reason'],
+  required: ['topic', 'folderId', 'newFolderName', 'reason'],
   additionalProperties: false,
 } as const;
 
 export function organizePrompt(bookmarks: BookmarkMeta[], folderTree: FolderNode[]): string {
-  const items = bookmarks.map((b) => `${b.id} | ${b.title} | ${safeHost(b.url)}`).join('\n');
+  // 每条书签带上它现在所在的文件夹：模型不知道现状就无从判断「该不该动」
+  const pathById = new Map(candidateFolders(folderTree).map((f) => [f.id, f.path]));
+  const items = bookmarks
+    .map((b) => `${b.id} | ${b.title} | ${safeHost(b.url)} | ${pathById.get(b.parentId ?? '') ?? '(unsorted)'}`)
+    .join('\n');
   return [
-    "You are a bookmark organizer. Reorganize the user's bookmarks into their folders.",
-    'Rules:',
-    '- Only include bookmarks that clearly belong in a different folder; leave ambiguous ones alone.',
-    '- Prefer existing folders. Create at most 5 new folders, only for clear clusters of 3+ bookmarks.',
-    '- New folder titles must be in the dominant language of the bookmarks.',
+    "You are a bookmark organizer. Sort the user's bookmarks into their folders.",
+    'Go through EVERY bookmark below and decide its best folder:',
+    '- A path like "A/B" means B is a subfolder of A. Choose the MOST SPECIFIC folder that fits:',
+    '  if a subfolder fits, choose the subfolder, not its parent.',
+    '- If the bookmark is already in its best folder, leave it out of "moves".',
+    '- "(unsorted)" bookmarks have no folder yet: move each one into the folder for its topic.',
+    '- If no folder is about a bookmark\'s topic, do NOT put it in a loosely related folder.',
+    '  When 2 or more bookmarks share such a topic, create ONE new folder for it and move them there;',
+    '  a single bookmark with no matching folder stays where it is.',
+    '- New folder titles are short and in the dominant language of the bookmarks. At most 5 new folders.',
     'Reply with ONLY a JSON object:',
-    '{"createFolders": [{"tempId": "t1", "title": "...", "parentId": "<existing folder id>"}],',
-    ' "moves": [{"bookmarkId": "...", "toFolderId": "<existing folder id or tempId>"}]}',
+    '{"createFolders": [{"tempId": "t1", "title": "..."}],',
+    ' "moves": [{"bookmarkId": "<id>", "toFolderId": "<folder id from the list, or a tempId>"}]}',
     '',
     'Folders (id: path):',
     folderList(folderTree),
     '',
-    'Bookmarks (id | title | host):',
+    'Bookmarks (id | title | host | current folder):',
     items,
   ].join('\n');
 }
@@ -77,8 +112,9 @@ export const ORGANIZE_SCHEMA = {
       type: 'array',
       items: {
         type: 'object',
-        properties: { tempId: { type: 'string' }, title: { type: 'string' }, parentId: { type: 'string' } },
-        required: ['tempId', 'title', 'parentId'],
+        // 不让模型选新文件夹建在哪：统一建在顶层容器下，少一个出错点
+        properties: { tempId: { type: 'string' }, title: { type: 'string' } },
+        required: ['tempId', 'title'],
         additionalProperties: false,
       },
     },

@@ -154,7 +154,7 @@ $('abort-btn').addEventListener('click', () => abortController?.abort());
 
 function setProgress(done: number, total: number) {
   $<HTMLProgressElement>('progress').value = total > 0 ? done / total : 0;
-  $('progress-text').textContent = total > 0 ? `AI 正在分析：第 ${done}/${total} 批` : 'AI 正在分析…';
+  $('progress-text').textContent = total > 0 ? `AI 正在分析：${done}/${total}` : 'AI 正在分析…';
 }
 
 // ---- 预览 ----

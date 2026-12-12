@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const input = { title: 't', url: 'https://a.com', folderTree: [{ id: '1', title: 'Work' }] };
+const input = { title: 't', url: 'https://a.com', folderTree: [{ id: 'bar', title: 'Bar', children: [{ id: '1', title: 'Work' }] }] };
 
 describe('chat 请求', () => {
   it('URL、header、body 正确，尾斜杠容错', async () => {

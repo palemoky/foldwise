@@ -150,15 +150,53 @@ describe('runOrganize', () => {
     expect(plan.createFolders).toEqual([]);
   });
 
-  it('drops folders with unknown parentId and moves pointing at them', async () => {
+  it('puts new folders under the first top-level folder when the model gives no valid parent', async () => {
     const chat = fixedChat(
       JSON.stringify({
-        createFolders: [{ tempId: 't1', title: 'Bad', parentId: '404' }],
-        moves: [{ bookmarkId: 'a', toFolderId: 't1' }],
+        createFolders: [
+          { tempId: 't1', title: 'NoParent' },
+          { tempId: 't2', title: 'BadParent', parentId: '404' },
+          { tempId: 't3', title: 'GoodParent', parentId: '10' },
+        ],
+        moves: [
+          { bookmarkId: 'a', toFolderId: 't1' },
+          { bookmarkId: 'b', toFolderId: 't2' },
+          { bookmarkId: 'c', toFolderId: 't3' },
+        ],
       }),
     );
-    const plan = await runOrganize(chat, org([bm('a')]));
-    expect(plan).toEqual({ createFolders: [], moves: [] });
+    const plan = await runOrganize(chat, org([bm('a'), bm('b'), bm('c')]));
+    expect(plan.createFolders.map((f) => [f.title, f.parentId])).toEqual([
+      ['NoParent', '1'],
+      ['BadParent', '1'],
+      ['GoodParent', '10'],
+    ]);
+    expect(plan.moves).toHaveLength(3);
+  });
+
+  it('never moves a bookmark into a top-level container', async () => {
+    const chat = fixedChat(
+      JSON.stringify({
+        createFolders: [],
+        moves: [
+          { bookmarkId: 'a', toFolderId: '2' },
+          { bookmarkId: 'b', toFolderId: '1' },
+          { bookmarkId: 'c', toFolderId: '10' },
+        ],
+      }),
+    );
+    const plan = await runOrganize(chat, org([bm('a', '10'), bm('b', '10'), bm('c')]));
+    expect(plan.moves).toEqual([{ bookmarkId: 'c', toFolderId: '10' }]);
+  });
+
+  it('tells the model where each bookmark currently is', async () => {
+    const chat = fixedChat('{"createFolders":[],"moves":[]}');
+    await runOrganize(chat, org([bm('a', '10'), bm('b', '1')]));
+    const prompt = chat.mock.calls[0][0] as string;
+    expect(prompt).toContain('a | ta | ha.com | Dev');
+    expect(prompt).toContain('b | tb | hb.com | (unsorted)');
+    expect(prompt).toContain('10: Dev');
+    expect(prompt).not.toContain('1: Bar');
   });
 
   it('honors batchSize and reports progress', async () => {
@@ -183,5 +221,20 @@ describe('runOrganize', () => {
 
   it('throws on unparseable output', async () => {
     await expect(runOrganize(fixedChat('nope'), org([bm('a')]))).rejects.toThrow(/unparseable/);
+  });
+});
+
+describe('top-level containers are not classification targets', () => {
+  it('runClassify ignores a top-level folderId and falls back to the new folder name', async () => {
+    const chat = fixedChat('{"topic":"x","folderId":"1","newFolderName":"摄影","reason":"r"}');
+    const res = await runClassify(chat, { title: 't', url: 'https://a.com', folderTree: tree });
+    expect(res.folderId).toBeUndefined();
+    expect(res.newFolderName).toBe('摄影');
+  });
+
+  it('runClassify accepts a nested folder', async () => {
+    const chat = fixedChat('{"topic":"x","folderId":"10","newFolderName":"","reason":"r"}');
+    const res = await runClassify(chat, { title: 't', url: 'https://a.com', folderTree: tree });
+    expect(res.folderId).toBe('10');
   });
 });

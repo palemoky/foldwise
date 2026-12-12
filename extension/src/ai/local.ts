@@ -1,4 +1,4 @@
-import { DEFAULT_ORGANIZE_BATCH_SIZE, ORGANIZE_SCHEMA, organizePrompt, runClassify, dedupeNewFolders, runOrganize } from '@sb/shared';
+import { DEFAULT_ORGANIZE_BATCH_SIZE, ORGANIZE_SCHEMA, organizePrompt, runClassify, dedupeNewFolders, runOrganize, runOrganizeOneByOne } from '@sb/shared';
 import type { BookmarkMeta, ChatFn, FolderNode, OrganizeOptions, OrganizePlan } from '@sb/shared';
 import { EngineError } from './errors';
 import type { Availability, Engine } from './types';
@@ -203,7 +203,15 @@ async function organizeLocally(
   return dedupeNewFolders(plan);
 }
 
-export function createLocalEngine(): LocalEngine {
+export interface LocalEngineOptions {
+  /**
+   * one-by-one（默认）：逐条分类再汇总。本地模型实测逐条正确率 89%，成批整理只有 21–38% 且会移错。
+   * batch：一次给一批书签出整体方案，快，留着是为了以后模型变强时用「命中率评估」重新对比。
+   */
+  organizeStrategy?: 'one-by-one' | 'batch';
+}
+
+export function createLocalEngine({ organizeStrategy = 'one-by-one' }: LocalEngineOptions = {}): LocalEngine {
   return {
     id: 'local',
     async availability() {
@@ -242,7 +250,9 @@ export function createLocalEngine(): LocalEngine {
     },
     async organize(input, options = {}) {
       return withBaseSession(options.signal, (base) =>
-        organizeLocally(base, input.bookmarks, input.folderTree, options),
+        organizeStrategy === 'one-by-one'
+          ? runOrganizeOneByOne(makeChat(base), input, options)
+          : organizeLocally(base, input.bookmarks, input.folderTree, options),
       );
     },
   };
