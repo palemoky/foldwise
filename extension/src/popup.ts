@@ -51,13 +51,18 @@ async function renderLastSuggestion() {
   btn.style.marginLeft = '6px';
   btn.addEventListener('click', async () => {
     btn.disabled = true;
+    // 同一条建议在系统通知上还有一个「采纳」按钮。这里处理过之后要让它失效，
+    // 否则再点一次会重复新建文件夹，并覆盖这一次的撤销快照
+    const retire = async () => {
+      await chrome.storage.session.remove(['lastSuggestion', `pending:${bookmarkId}`]);
+      chrome.notifications.clear(`suggest:${bookmarkId}`);
+    };
     try {
+      await retire();
       const snapshot = await adoptSuggestion(bookmarkId, suggestion);
-      await chrome.storage.session.remove('lastSuggestion');
       await renderAdoptUndo(`已把「${bookmarkTitle}」移到 ${target}`, snapshot.jobId);
     } catch (err) {
       el.textContent = `没能移动：${err instanceof Error ? err.message : String(err)}`;
-      await chrome.storage.session.remove('lastSuggestion');
     }
   });
   el.append(btn);
