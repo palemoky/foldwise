@@ -77,15 +77,11 @@
         <span>服务商</span>
         <select id="preset">
           <option value="">自定义</option>
-          <option value="https://api.openai.com/v1">OpenAI</option>
-          <option value="https://api.deepseek.com/v1">DeepSeek</option>
-          <option value="https://generativelanguage.googleapis.com/v1beta/openai">Google Gemini</option>
-          <option value="https://openrouter.ai/api/v1">OpenRouter</option>
-          <option value="http://localhost:11434/v1">本机 Ollama</option>
+          <!-- 其余选项由 options.ts 按 src/ai/presets.ts 生成 -->
         </select>
       </label>
       <label class="field">
-        <span>接口地址（baseUrl）</span>
+        <span>接口地址（baseUrl，选了服务商会自动填，可以改）</span>
         <input type="url" id="base-url" placeholder="https://api.example.com/v1" autocomplete="off" />
       </label>
       <label class="field">

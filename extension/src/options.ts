@@ -1,6 +1,7 @@
 import { listByokModels, testByokConfig } from './ai/byok';
+import { BYOK_PRESETS, findPreset, switchProvider } from './ai/presets';
 import { getSettings, saveSettings } from './ai/settings';
-import type { ByokConfig, Settings } from './ai/settings';
+import type { ByokConfig, ProviderDraft, Settings } from './ai/settings';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -9,6 +10,9 @@ const baseUrl = $<HTMLInputElement>('base-url');
 const apiKey = $<HTMLInputElement>('api-key');
 const model = $<HTMLInputElement>('model');
 const msg = $('byok-msg');
+
+/** 每个接口地址名下的 Key 和模型名：已保存的，加上这次打开页面后填了还没保存的 */
+let drafts: Record<string, ProviderDraft> = {};
 
 function say(text: string, kind: 'ok' | 'err' | '' = '') {
   msg.textContent = text;
@@ -19,9 +23,16 @@ function readConfig(): ByokConfig {
   return { baseUrl: baseUrl.value.trim().replace(/\/+$/, ''), apiKey: apiKey.value.trim(), model: model.value.trim() };
 }
 
+for (const p of BYOK_PRESETS) {
+  const o = document.createElement('option');
+  o.value = p.baseUrl;
+  o.textContent = p.name;
+  preset.append(o);
+}
+
+/** 接口地址被手动改过后，下拉框跟着显示对应的服务商或「自定义」 */
 function syncPreset() {
-  const known = Array.from(preset.options).some((o) => o.value && o.value === baseUrl.value.trim());
-  preset.value = known ? baseUrl.value.trim() : '';
+  preset.value = findPreset(baseUrl.value)?.baseUrl ?? '';
 }
 
 /**
@@ -55,6 +66,7 @@ function fill(settings: Settings) {
     r.checked = r.value === settings.engine;
   }
   (document.getElementById('auto-classify-credits') as HTMLInputElement).checked = !!settings.autoClassifyWithCredits;
+  drafts = { ...settings.byokSaved };
   if (settings.byok) {
     baseUrl.value = settings.byok.baseUrl;
     apiKey.value = settings.byok.apiKey;
@@ -70,7 +82,16 @@ for (const r of Array.from(document.querySelectorAll<HTMLInputElement>('input[na
 }
 
 preset.addEventListener('change', () => {
-  if (preset.value) baseUrl.value = preset.value;
+  const chosen = findPreset(preset.value);
+  if (!chosen) return;
+  const next = switchProvider(drafts, { baseUrl: baseUrl.value, apiKey: apiKey.value, model: model.value }, chosen);
+  drafts = next.drafts;
+  baseUrl.value = chosen.baseUrl;
+  apiKey.value = next.apiKey;
+  model.value = next.model;
+  say('');
+  // 上一家的模型列表对这一家没有意义
+  $<HTMLDataListElement>('model-list').replaceChildren();
 });
 baseUrl.addEventListener('input', syncPreset);
 
@@ -86,8 +107,12 @@ $('save').addEventListener('click', () =>
       say('接口地址和模型名都要填', 'err');
       return;
     }
-    await saveSettings({ byok: config });
-    say('已保存', 'ok');
+    const { byokSaved } = await getSettings();
+    await saveSettings({
+      byok: config,
+      byokSaved: { ...byokSaved, [config.baseUrl]: { apiKey: config.apiKey, model: config.model } },
+    });
+    say('已保存，整理时用这一家', 'ok');
   }),
 );
 
@@ -118,10 +143,12 @@ $('list-models').addEventListener('click', () =>
 );
 
 $('clear').addEventListener('click', async () => {
-  await saveSettings({ byok: undefined });
+  // 清掉当前使用的配置，以及所有服务商名下保存过的 Key
+  await saveSettings({ byok: undefined, byokSaved: undefined });
+  drafts = {};
   baseUrl.value = apiKey.value = model.value = '';
   syncPreset();
-  say('已清除', 'ok');
+  say('已清除所有服务商的 Key', 'ok');
 });
 
 void getSettings().then(fill);
