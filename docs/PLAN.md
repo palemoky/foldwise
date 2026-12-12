@@ -4,7 +4,7 @@
 
 ## 1. 项目定位
 
-**一句话**：面向非技术普通用户的轻量 AI 收藏夹整理插件——安装、付费、整理，开箱即用。
+**一句话**：面向非技术普通用户的轻量 AI 收藏夹整理插件——安装即用，不登录、不付费也能整理；需要更好的模型时再用自己的 Key 或充值。
 
 - **目标用户**：收藏夹常年混乱、收藏了就找不到的普通 Chrome/Edge 用户（国内外双市场）。
 - **核心场景**：
@@ -33,22 +33,31 @@
 | 2026-07-08 | 分类请求只上传标题 + URL + 文件夹树 | 省 token、过 Chrome 商店隐私审核 |
 | 2026-07-08 | 站内收藏夹先做 Bilibili，后做 YouTube | 见 §6 调研结论 |
 | 2026-07-08 | 试用层模型定为 `@cf/meta/llama-3.1-8b-instruct-fp8` | 实测对比结论见 M0 记录；分类任务不用推理模型（token 浪费在思维链上） |
+| 2026-12-12 | 模型引擎顺序改为：Chrome 本地模型 → 用户自己的 API Key → 账户积分；积分与支付的上线排到最后 | 先让产品能跑起来；前两档零后端成本 |
+| 2026-12-12 | 登录改为可选，只有用积分档时才需要 | 前两档不需要账户 |
+| 2026-12-12 | prompt 与方案校验抽到 `shared/`，引擎接口定在任务层（classify / organize） | 三档引擎共用一份逻辑；以后接决策模型不用改调用方 |
+| 2026-12-12 | 决策模型（Jev、Gemini Decision 1）暂不进主路径，只在 prompt-eval 里对比 | 上线不久、无中文和多文件夹的独立数据；不能生成文件夹名 |
+| 2026-12-12 | 保留 Cloudflare 后端，但不再新增 Queues、Vectorize 等服务 | 后端只服务积分档；真正绑定的只有 Workers AI、限流、AI Gateway |
+| 2026-12-12 | 进展继续用本文件（Markdown）记录，不用 SQLite | 量级是几十条；可 diff、人和模型都能直接读写 |
+| 2026-12-12 | 调试只在隔离的 Chrome profile（`.dev/chrome-profile`）+ 固定 fixture 上进行 | 不碰真实收藏夹，搞乱了可以一键还原 |
+| 2026-12-12 | Chrome 本地模型保留为默认第一档，中文书签也用它；创建会话时不声明语言 | 实测 Chrome 158 / macOS：不声明语言时 14 条样本（10 中文 + 4 英文，10 个文件夹）全部分对，理由为中文，约 1.1 秒/条；声明 zh 则直接不可用；service worker 里可用；上下文窗口 9216 token；首次下载约 6 分钟。样本小且偏简单，整库整理的质量待用 zh fixture 全量评估确认 |
 
 ## 3. 架构总览
 
 ```
 Chrome/Edge 插件 (Manifest V3)
-   │  HTTPS（自定义域名）
-   ▼
-Cloudflare Workers（Hono 路由）
-   ├─ D1          用户、订单、积分流水、兑换码、整理任务
-   ├─ KV          会话 token、配置缓存
-   ├─ AI Gateway  多模型统一接入（DeepSeek / Gemini Flash 起步）
-   ├─ Workers AI  试用用户推理层（@cf/meta/llama-3.1-8b）
-   ├─ Turnstile   注册/领免费额度防刷
-   ├─ Rate Limiting binding  按用户限流
-   ├─ Cron Triggers  对账、清理过期会话
-   └─ （二期）Queues 批量整理 / Vectorize 语义去重
+   ├─ 引擎 1  Chrome 本地模型（Prompt API，数据不出设备）
+   ├─ 引擎 2  用户自己的 API Key（OpenAI 兼容端点，插件直连服务商）
+   └─ 引擎 3  账户积分
+        │  HTTPS（自定义域名）
+        ▼
+   Cloudflare Workers（Hono 路由）
+        ├─ D1          用户、订单、积分流水、兑换码、整理任务
+        ├─ KV          会话 token、配置缓存
+        ├─ AI Gateway  多模型统一接入（DeepSeek / Gemini Flash 起步）
+        ├─ Workers AI  试用用户推理层
+        ├─ Turnstile   注册/领免费额度防刷
+        └─ Rate Limiting binding  按用户限流
 ```
 
 **仓库结构（monorepo）**：
@@ -57,6 +66,9 @@ Cloudflare Workers（Hono 路由）
 smart-bookmarks/
 ├─ extension/        # 插件（MV3，TypeScript + Vite）
 ├─ worker/           # 后端（Hono + TypeScript，wrangler.jsonc）
+├─ shared/           # 两端共用的类型、prompt、方案校验
+├─ fixtures/         # 测试用书签数据
+├─ scripts/          # 开发脚本（隔离 profile 启动、prompt-eval）
 ├─ docs/             # 本计划 + 设计文档
 └─ package.json      # npm workspaces
 ```
@@ -115,6 +127,53 @@ POST /pay/checkout         POST /pay/webhook/:provider  POST /redeem
 
 ## 5. 里程碑
 
+当前路线（2026-12-12 重排）：L 阶段把「不登录就能用」做出来，然后是 Bilibili，最后才是积分上线。
+
+### L0 — 协作约束
+- [x] `AGENTS.md`、项目级 agent（`implementer`、`reviewer`）
+- [x] 本文件按新优先级重排
+
+### L1 — 隔离调试环境 + 本地模型摸底
+- [x] `npm run dev:chrome`：隔离 profile 启动 Chrome
+- [x] 插件首次在浏览器里跑起来（需要手动「加载已解压的扩展程序」）
+- [x] 本地模型 spike：中文分类效果、service worker 里能否调用、上下文窗口大小。结论写进决策记录
+
+### L2 — 共用逻辑与写路径加固
+- [x] 抽 `shared/`（类型、prompt、分批合并、幻觉 id 过滤），worker 和插件共用
+- [x] 写路径：撤销快照在第一次写入前落盘、记录原位置 `index`、过滤根节点等不可写文件夹
+- [x] vitest + 内存版 `chrome.bookmarks`，覆盖应用、撤销、中途失败
+
+### L3 — 三档引擎（可并行）
+- [x] 本地引擎 `extension/src/ai/local.ts`
+- [x] BYOK 引擎 `extension/src/ai/byok.ts` + 设置页 `options.html`
+- [x] fixtures（中文 / 英文 / 混合 / 500 条）+ dev 构建的调试面板（灌入、重置、导出）
+- [x] `prompt-eval`：调试页的「命中率评估」，同一份 fixture 对比各引擎
+- [ ] `prompt-eval` 的决策模型一列（需要先拿到 Jev / Gemini Decision 的 API Key 再写适配器）
+
+### L4 — 接成产品
+- [x] 引擎选择 `resolve.ts`：本地 → BYOK → 积分，结果标注所用引擎
+- [x] 登录改为可选；`background.ts` 门槛改为「有可用引擎」
+- [x] 整理流程搬到独立标签页 `app.html`
+- [x] 整理页沿用「一个方案只能应用一次」：失败后不能对同一方案重试，否则会覆盖撤销快照（2026-12-12 审查发现，popup 已修）
+- [x] `adoptSuggestion`（采纳单条建议）补上目标校验、失败提示和撤销能力，并加测试
+- [x] 隐私政策页补充本地模型与 BYOK 的数据流向
+
+### L5 — 收尾
+- [x] 项目级 skills：`dev-env`、`verify`、`prompt-eval`
+- [ ] 在隔离 profile 里走完全流程：不登录 → 收藏建议 → 一键整理 → 撤销后与初始一致
+- [ ] 效果验收：分类采纳率抽样 ≥ 70%
+  - 2026-12-12 首次评估（Chrome 本地模型，`zh` fixture 前 20 条，Chrome 158）：单条分类命中 50%（10/20）；整库整理正确率 20% → 65%，改对 9、**改错 0**、没有新建文件夹。
+  - 错误集中在三类：选了上级文件夹而不是更具体的子文件夹（后端→编程开发、股票→投资理财，4 条）；该新建时硬塞进现有文件夹（4 条）；把「书签栏」本身当成目标（3 条）。
+- [ ] 调 prompt 针对上面三类错误（优先选最具体的子文件夹；没有合适的就建议新建；不把顶层的书签栏当作分类目标），改完用 `prompt-eval` 在 zh / en 全量上对比
+
+### 之后
+- M3 Bilibili（见下）
+- 积分上线：`wrangler.jsonc` 拆 `env.production`（现在顶层是生产域名 + `ENVIRONMENT=development`，直接部署会在线上回显邮箱验证码）、下方 M1/M2 遗留的各项账号配置、国内网络实测自定义域名、上架商店
+
+---
+
+以下是 2026-07 的旧里程碑，代码已完成，保留作记录。其中未勾选的账号配置项归入上面的「积分上线」。
+
 ### M0 — 项目骨架（0.5 周）✅ 2026-07-08
 - [x] npm workspaces monorepo：`extension/` + `worker/`
 - [x] Worker：Hono + TypeScript + wrangler.jsonc
@@ -136,7 +195,10 @@ POST /pay/checkout         POST /pay/webhook/:provider  POST /redeem
 - [x] 插件端整理预览 diff（旧路径→新路径）+ 应用（快照旧位置）+ 撤销（移回 + 清理空文件夹）
 - [x] 登录：邮箱验证码（Resend 未配置时 dev 回显码）；Google OAuth 后端就绪（tokeninfo 校验，client ID 待配）
 - [x] 免费额度 100 积分（注册奖励入流水）+ Turnstile 校验（secret 未配置时跳过）+ Rate Limiting binding（AI 30/min/用户，认证 5/min/IP，本地实测 429 生效）
-- [ ] 效果验收：分类采纳率抽样 ≥ 70%（需真实使用数据）
+- [ ] 效果验收：分类采纳率抽样 ≥ 70%
+  - 2026-12-12 首次评估（Chrome 本地模型，`zh` fixture 前 20 条，Chrome 158）：单条分类命中 50%（10/20）；整库整理正确率 20% → 65%，改对 9、**改错 0**、没有新建文件夹。
+  - 错误集中在三类：选了上级文件夹而不是更具体的子文件夹（后端→编程开发、股票→投资理财，4 条）；该新建时硬塞进现有文件夹（4 条）；把「书签栏」本身当成目标（3 条）。
+- [ ] 调 prompt 针对上面三类错误（优先选最具体的子文件夹；没有合适的就建议新建；不把顶层的书签栏当作分类目标），改完用 `prompt-eval` 在 zh / en 全量上对比（需真实使用数据）
 - [ ] 浏览器手动验证插件全流程（登录→收藏建议→一键整理→撤销）
 
 **M1 E2E 实测（本地 wrangler dev + curl 全通）**：发码→登录→注册送 100 → classify 扣 1 →
