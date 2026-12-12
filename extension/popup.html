@@ -37,6 +37,8 @@
         padding: 8px; font-size: 12px; line-height: 1.7;
       }
       #plan-list .move b { color: #4a6cf7; }
+      details { margin-top: 12px; }
+      summary { cursor: pointer; }
       .hidden { display: none !important; }
       @media (prefers-color-scheme: dark) {
         body { background: #1e1e1e; color: #ddd; }
@@ -54,50 +56,48 @@
       <span class="badge hidden" id="credits"></span>
     </header>
 
-    <section id="login" class="hidden">
-      <input type="email" id="email" placeholder="邮箱" autocomplete="email" />
-      <div class="row">
-        <input type="text" id="code" placeholder="验证码" style="margin-bottom: 0" />
-        <button id="send-code">发送验证码</button>
-      </div>
-      <div class="msg" id="login-msg"></div>
-      <button id="verify" style="width: 100%; margin-top: 8px">登录</button>
-    </section>
-
-    <section id="main" class="hidden">
+    <section>
       <div class="muted" id="stats">读取中…</div>
-      <div class="msg" id="account"></div>
+      <div class="msg" id="engine-line"></div>
+    </section>
 
-      <div id="last-suggestion" class="suggestion hidden"></div>
+    <div id="last-suggestion" class="suggestion hidden"></div>
 
-      <section id="organize" style="margin-top: 12px">
-        <button id="organize-btn" style="width: 100%">✨ 一键整理收藏夹</button>
-        <button id="undo-btn" class="secondary hidden" style="width: 100%; margin-top: 8px">↩️ 撤销上次整理</button>
-        <div class="msg" id="organize-msg"></div>
-      </section>
-
-      <section id="preview" class="hidden">
-        <div class="muted" id="plan-summary"></div>
-        <div id="plan-list"></div>
-        <div class="row" style="margin-top: 8px">
-          <button id="apply-btn">应用整理</button>
-          <button id="cancel-btn" class="secondary">放弃</button>
-        </div>
-      </section>
-
-      <section id="billing" style="margin-top: 4px">
-        <div class="row">
-          <input type="text" id="redeem-code" placeholder="兑换码 SB-XXXXX-XXXXX" style="margin-bottom: 0" />
-          <button id="redeem-btn" class="secondary">兑换</button>
-        </div>
-        <div id="recharge-btns" class="row" style="margin-top: 8px"></div>
-        <div class="msg" id="billing-msg"></div>
-      </section>
-
-      <div style="margin-top: 12px; text-align: right">
-        <a href="#" id="logout" class="muted">退出登录</a>
+    <section style="margin-top: 12px">
+      <button id="open-app" style="width: 100%">✨ 整理收藏夹</button>
+      <div style="margin-top: 8px; text-align: right">
+        <a href="#" id="open-options" class="muted">设置</a>
       </div>
     </section>
+
+    <details id="account-box">
+      <summary class="muted">账户额度（可选，前两种引擎不需要登录）</summary>
+
+      <section id="login" class="hidden" style="margin-top: 8px">
+        <input type="email" id="email" placeholder="邮箱" autocomplete="email" />
+        <div class="row">
+          <input type="text" id="code" placeholder="验证码" style="margin-bottom: 0" />
+          <button id="send-code" class="secondary">发送验证码</button>
+        </div>
+        <div class="msg" id="login-msg"></div>
+        <button id="verify" class="secondary" style="width: 100%; margin-top: 8px">登录</button>
+      </section>
+
+      <section id="main" class="hidden" style="margin-top: 8px">
+        <div class="msg" id="account"></div>
+        <section id="billing" style="margin-top: 4px">
+          <div class="row">
+            <input type="text" id="redeem-code" placeholder="兑换码 SB-XXXXX-XXXXX" style="margin-bottom: 0" />
+            <button id="redeem-btn" class="secondary">兑换</button>
+          </div>
+          <div id="recharge-btns" class="row" style="margin-top: 8px"></div>
+          <div class="msg" id="billing-msg"></div>
+        </section>
+        <div style="margin-top: 12px; text-align: right">
+          <a href="#" id="logout" class="muted">退出登录</a>
+        </div>
+      </section>
+    </details>
 
     <script type="module" src="/src/popup.ts"></script>
   </body>

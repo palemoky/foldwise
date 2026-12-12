@@ -3,13 +3,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite build --watch",
+    "dev": "vite build --watch --mode development",
     "build": "vite build",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "build:dev": "vite build --mode development"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.280",
     "typescript": "^5",
     "vite": "^6"
+  },
+  "dependencies": {
+    "@sb/shared": "*"
   }
 }

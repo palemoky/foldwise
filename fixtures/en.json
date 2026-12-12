@@ -1,0 +1,557 @@
+{
+  "name": "en",
+  "description": "An English-speaking user's typical bookmarks: 14 folders (3 nested), 80 bookmarks, 9 with no fitting folder that cluster into \"Photography\" and \"Fitness\"",
+  "folders": [
+    {
+      "key": "dev",
+      "title": "Development",
+      "children": [
+        {
+          "key": "dev-fe",
+          "title": "Frontend"
+        },
+        {
+          "key": "dev-be",
+          "title": "Backend"
+        }
+      ]
+    },
+    {
+      "key": "ai",
+      "title": "AI & ML"
+    },
+    {
+      "key": "design",
+      "title": "Design"
+    },
+    {
+      "key": "tools",
+      "title": "Productivity"
+    },
+    {
+      "key": "fin",
+      "title": "Finance",
+      "children": [
+        {
+          "key": "fin-inv",
+          "title": "Investing"
+        }
+      ]
+    },
+    {
+      "key": "cook",
+      "title": "Recipes"
+    },
+    {
+      "key": "travel",
+      "title": "Travel"
+    },
+    {
+      "key": "shop",
+      "title": "Shopping"
+    },
+    {
+      "key": "watch",
+      "title": "Movies & TV"
+    },
+    {
+      "key": "read",
+      "title": "Reading"
+    },
+    {
+      "key": "career",
+      "title": "Career"
+    }
+  ],
+  "bookmarks": [
+    {
+      "title": "React – A JavaScript library for building user interfaces",
+      "url": "https://react.dev/",
+      "at": "dev-fe",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "FastAPI - Modern, fast web framework for building APIs",
+      "url": "https://fastapi.tiangolo.com/",
+      "at": "inbox",
+      "expect": "dev-be"
+    },
+    {
+      "title": "Dribbble - Discover the World's Top Designers & Creative Professionals",
+      "url": "https://dribbble.com/",
+      "at": "inbox",
+      "expect": "design"
+    },
+    {
+      "title": "Best Credit Cards of 2024 - NerdWallet",
+      "url": "https://www.nerdwallet.com/best/credit-cards",
+      "at": "inbox",
+      "expect": "fin"
+    },
+    {
+      "title": "Airbnb | Vacation rentals, cabins, beach houses & more",
+      "url": "https://www.airbnb.com/",
+      "at": "travel",
+      "expect": "travel"
+    },
+    {
+      "title": "Project Gutenberg",
+      "url": "https://www.gutenberg.org/",
+      "at": "inbox",
+      "expect": "read"
+    },
+    {
+      "title": "Beginner Bodyweight Workout - Nerd Fitness",
+      "url": "https://www.nerdfitness.com/blog/beginner-body-weight-workout-burn-fat-and-build-muscle/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "Fitness"
+    },
+    {
+      "title": "Docker Docs: Get started",
+      "url": "https://docs.docker.com/get-started/",
+      "at": "inbox",
+      "expect": "dev-be"
+    },
+    {
+      "title": "Machine Learning Crash Course | Google for Developers",
+      "url": "https://developers.google.com/machine-learning/crash-course",
+      "at": "ai",
+      "expect": "ai"
+    },
+    {
+      "title": "Berkshire Hathaway Inc. - Shareholder Letters",
+      "url": "https://www.berkshirehathaway.com/letters/letters.html",
+      "at": "inbox",
+      "expect": "fin-inv"
+    },
+    {
+      "title": "Tripadvisor: Over a billion reviews & contributions for Hotels, Attractions",
+      "url": "https://www.tripadvisor.com/",
+      "at": "read",
+      "expect": "travel"
+    },
+    {
+      "title": "Netflix Top 10",
+      "url": "https://top10.netflix.com/",
+      "at": "inbox",
+      "expect": "watch"
+    },
+    {
+      "title": "StrongLifts 5x5: Beginner Strength Training Program",
+      "url": "https://stronglifts.com/5x5/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "Fitness"
+    },
+    {
+      "title": "Redis Documentation",
+      "url": "https://redis.io/docs/",
+      "at": "inbox",
+      "expect": "dev-be"
+    },
+    {
+      "title": "Let's build GPT: from scratch, in code, spelled out - YouTube",
+      "url": "https://www.youtube.com/watch?v=kCc8FmEb1nY",
+      "at": "inbox",
+      "expect": "ai"
+    },
+    {
+      "title": "Three-fund portfolio - Bogleheads",
+      "url": "https://www.bogleheads.org/wiki/Three-fund_portfolio",
+      "at": "inbox",
+      "expect": "fin-inv"
+    },
+    {
+      "title": "smitten kitchen",
+      "url": "https://smittenkitchen.com/",
+      "at": "cook",
+      "expect": "cook"
+    },
+    {
+      "title": "Letterboxd • Your life in film",
+      "url": "https://letterboxd.com/",
+      "at": "inbox",
+      "expect": "watch"
+    },
+    {
+      "title": "Understanding the Exposure Triangle - Photography Life",
+      "url": "https://photographylife.com/what-is-exposure-triangle",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "Photography"
+    },
+    {
+      "title": "Next.js by Vercel - The React Framework",
+      "url": "https://nextjs.org/",
+      "at": "inbox",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "Prompt Engineering Guide",
+      "url": "https://www.promptingguide.ai/",
+      "at": "ai",
+      "expect": "ai"
+    },
+    {
+      "title": "Todoist: To-Do List & Task Manager",
+      "url": "https://todoist.com/",
+      "at": "inbox",
+      "expect": "tools"
+    },
+    {
+      "title": "Perfect Scrambled Eggs Recipe | Bon Appétit",
+      "url": "https://www.bonappetit.com/recipe/perfect-scrambled-eggs",
+      "at": "inbox",
+      "expect": "cook"
+    },
+    {
+      "title": "CamelCamelCamel: Amazon Price Tracker",
+      "url": "https://camelcamelcamel.com/",
+      "at": "career",
+      "expect": "shop"
+    },
+    {
+      "title": "Digital Photography School: Composition Tips",
+      "url": "https://digital-photography-school.com/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "Photography"
+    },
+    {
+      "title": "Learn CSS | web.dev",
+      "url": "https://web.dev/learn/css",
+      "at": "tools",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "OpenAI Platform: API Documentation",
+      "url": "https://platform.openai.com/docs",
+      "at": "inbox",
+      "expect": "ai"
+    },
+    {
+      "title": "Obsidian - Sharpen your thinking",
+      "url": "https://obsidian.md/",
+      "at": "inbox",
+      "expect": "tools"
+    },
+    {
+      "title": "Chicken Tikka Masala | RecipeTin Eats",
+      "url": "https://www.recipetineats.com/chicken-tikka-masala/",
+      "at": "cook",
+      "expect": "cook"
+    },
+    {
+      "title": "Wirecutter: Reviews for the Real World",
+      "url": "https://www.nytimes.com/wirecutter/",
+      "at": "inbox",
+      "expect": "shop"
+    },
+    {
+      "title": "Create a Strong Resume | Harvard Office of Career Services",
+      "url": "https://careerservices.fas.harvard.edu/resources/create-a-strong-resume/",
+      "at": "inbox",
+      "expect": "career"
+    },
+    {
+      "title": "Vue.js - The Progressive JavaScript Framework",
+      "url": "https://vuejs.org/",
+      "at": "inbox",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "NeetCode - A better way to prepare for coding interviews",
+      "url": "https://neetcode.io/roadmap",
+      "at": "dev",
+      "expect": "dev"
+    },
+    {
+      "title": "Refactoring UI - Learn how to design awesome UIs",
+      "url": "https://www.refactoringui.com/",
+      "at": "inbox",
+      "expect": "design"
+    },
+    {
+      "title": "Classic Margherita Pizza Recipe | Serious Eats",
+      "url": "https://www.seriouseats.com/margherita-pizza",
+      "at": "inbox",
+      "expect": "cook"
+    },
+    {
+      "title": "Nomad List - Best Places to Live for Digital Nomads",
+      "url": "https://nomadlist.com/",
+      "at": "inbox",
+      "expect": "travel"
+    },
+    {
+      "title": "LinkedIn Jobs: Find your next job",
+      "url": "https://www.linkedin.com/jobs/",
+      "at": "career",
+      "expect": "career"
+    },
+    {
+      "title": "A Complete Guide to Grid | CSS-Tricks",
+      "url": "https://css-tricks.com/snippets/css/complete-guide-grid/",
+      "at": "inbox",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "Express - Node.js web application framework",
+      "url": "https://expressjs.com/",
+      "at": "tools",
+      "expect": "dev-be"
+    },
+    {
+      "title": "Laws of UX | Collection of design principles",
+      "url": "https://lawsofux.com/",
+      "at": "inbox",
+      "expect": "design"
+    },
+    {
+      "title": "Tax Withholding Estimator | Internal Revenue Service",
+      "url": "https://www.irs.gov/individuals/tax-withholding-estimator",
+      "at": "fin",
+      "expect": "fin"
+    },
+    {
+      "title": "Italy Travel Guide | Rick Steves Europe",
+      "url": "https://www.ricksteves.com/europe/italy",
+      "at": "inbox",
+      "expect": "travel"
+    },
+    {
+      "title": "How to Do Great Work - Paul Graham",
+      "url": "https://paulgraham.com/greatwork.html",
+      "at": "inbox",
+      "expect": "read"
+    },
+    {
+      "title": "Couch to 5K - NHS",
+      "url": "https://www.nhs.uk/better-health/get-active/couch-to-5k/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "Fitness"
+    },
+    {
+      "title": "Django documentation | Django",
+      "url": "https://docs.djangoproject.com/en/5.0/",
+      "at": "dev-be",
+      "expect": "dev-be"
+    },
+    {
+      "title": "Figma: The Collaborative Interface Design Tool",
+      "url": "https://www.figma.com/",
+      "at": "inbox",
+      "expect": "design"
+    },
+    {
+      "title": "Morningstar: Fund Ratings and Analysis",
+      "url": "https://www.morningstar.com/funds",
+      "at": "inbox",
+      "expect": "fin-inv"
+    },
+    {
+      "title": "Skyscanner: Compare Cheap Flights & Book Airline Tickets",
+      "url": "https://www.skyscanner.com/",
+      "at": "inbox",
+      "expect": "travel"
+    },
+    {
+      "title": "Goodreads | Meet your next favorite book",
+      "url": "https://www.goodreads.com/",
+      "at": "read",
+      "expect": "read"
+    },
+    {
+      "title": "Basic Beginner Routine - r/Fitness Wiki",
+      "url": "https://www.reddit.com/r/Fitness/wiki/kb/recommended_routines/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "Fitness"
+    },
+    {
+      "title": "The Go Programming Language Specification",
+      "url": "https://go.dev/ref/spec",
+      "at": "inbox",
+      "expect": "dev-be"
+    },
+    {
+      "title": "[1706.03762] Attention Is All You Need - arXiv",
+      "url": "https://arxiv.org/abs/1706.03762",
+      "at": "fin",
+      "expect": "ai"
+    },
+    {
+      "title": "Yahoo Finance - Stock Market Live, Quotes, Business & Finance News",
+      "url": "https://finance.yahoo.com/",
+      "at": "fin-inv",
+      "expect": "fin-inv"
+    },
+    {
+      "title": "Tokyo Travel Guide | Lonely Planet",
+      "url": "https://www.lonelyplanet.com/japan/tokyo",
+      "at": "inbox",
+      "expect": "travel"
+    },
+    {
+      "title": "Rotten Tomatoes: Movies | TV Shows | Movie Trailers",
+      "url": "https://www.rottentomatoes.com/",
+      "at": "inbox",
+      "expect": "watch"
+    },
+    {
+      "title": "Fstoppers: Photography Tutorials & Gear Reviews",
+      "url": "https://fstoppers.com/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "Photography"
+    },
+    {
+      "title": "PostgreSQL: Documentation",
+      "url": "https://www.postgresql.org/docs/",
+      "at": "dev-be",
+      "expect": "dev-be"
+    },
+    {
+      "title": "Hugging Face – The AI community building the future",
+      "url": "https://huggingface.co/",
+      "at": "inbox",
+      "expect": "ai"
+    },
+    {
+      "title": "Zapier | Automate without limits",
+      "url": "https://zapier.com/",
+      "at": "inbox",
+      "expect": "tools"
+    },
+    {
+      "title": "Meal Prep Ideas - Budget Bytes",
+      "url": "https://www.budgetbytes.com/category/meal-prep/",
+      "at": "inbox",
+      "expect": "cook"
+    },
+    {
+      "title": "IMDb: Ratings, Reviews, and Where to Watch the Best Movies & TV Shows",
+      "url": "https://www.imdb.com/",
+      "at": "watch",
+      "expect": "watch"
+    },
+    {
+      "title": "DPReview: Digital Photography Reviews",
+      "url": "https://www.dpreview.com/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "Photography"
+    },
+    {
+      "title": "Tailwind CSS - Rapidly build modern websites without ever leaving your HTML",
+      "url": "https://tailwindcss.com/",
+      "at": "inbox",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "Claude | Anthropic",
+      "url": "https://claude.ai/",
+      "at": "inbox",
+      "expect": "ai"
+    },
+    {
+      "title": "Raycast - Your shortcut to everything",
+      "url": "https://www.raycast.com/",
+      "at": "tools",
+      "expect": "tools"
+    },
+    {
+      "title": "Beginner's Sourdough Bread Recipe | King Arthur Baking",
+      "url": "https://www.kingarthurbaking.com/recipes/beginners-sourdough-bread-recipe",
+      "at": "inbox",
+      "expect": "cook"
+    },
+    {
+      "title": "Slickdeals: Deals, Coupons & Promo Codes",
+      "url": "https://slickdeals.net/",
+      "at": "inbox",
+      "expect": "shop"
+    },
+    {
+      "title": "500px: Discover Great Photography",
+      "url": "https://500px.com/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "Photography"
+    },
+    {
+      "title": "TypeScript: Documentation - The TypeScript Handbook",
+      "url": "https://www.typescriptlang.org/docs/handbook/intro.html",
+      "at": "dev-fe",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "The Missing Semester of Your CS Education",
+      "url": "https://missing.csail.mit.edu/",
+      "at": "inbox",
+      "expect": "dev"
+    },
+    {
+      "title": "Notion – The all-in-one workspace for your notes, tasks, wikis",
+      "url": "https://www.notion.so/",
+      "at": "inbox",
+      "expect": "tools"
+    },
+    {
+      "title": "Banana Banana Bread Recipe | Allrecipes",
+      "url": "https://www.allrecipes.com/recipe/20144/banana-banana-bread/",
+      "at": "inbox",
+      "expect": "cook"
+    },
+    {
+      "title": "Amazon.com. Spend less. Smile more.",
+      "url": "https://www.amazon.com/",
+      "at": "shop",
+      "expect": "shop"
+    },
+    {
+      "title": "Glassdoor | Job Search, Salaries & Company Reviews",
+      "url": "https://www.glassdoor.com/",
+      "at": "inbox",
+      "expect": "career"
+    },
+    {
+      "title": "Flexbox Froggy - A game for learning CSS flexbox",
+      "url": "https://flexboxfroggy.com/",
+      "at": "inbox",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "Pro Git - Book by Scott Chacon and Ben Straub",
+      "url": "https://git-scm.com/book/en/v2",
+      "at": "inbox",
+      "expect": "dev"
+    },
+    {
+      "title": "Coolors - The super fast color palettes generator",
+      "url": "https://coolors.co/",
+      "at": "design",
+      "expect": "design"
+    },
+    {
+      "title": "YNAB: Budgeting Software & Money Management",
+      "url": "https://www.ynab.com/",
+      "at": "shop",
+      "expect": "fin"
+    },
+    {
+      "title": "Plan Your Visit - National Park Service",
+      "url": "https://www.nps.gov/planyourvisit/",
+      "at": "inbox",
+      "expect": "travel"
+    },
+    {
+      "title": "1,000 Free Audio Books & eBooks - Open Culture",
+      "url": "https://www.openculture.com/freeebooks",
+      "at": "inbox",
+      "expect": "read"
+    }
+  ]
+}

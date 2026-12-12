@@ -1,0 +1,425 @@
+{
+  "name": "mixed",
+  "description": "中英文混合的收藏：12 个文件夹（名字中英都有，2 个二级），60 条书签，7 条没有合适文件夹，可聚成「摄影」「健身」",
+  "folders": [
+    {
+      "key": "dev",
+      "title": "开发 Dev",
+      "children": [
+        {
+          "key": "dev-fe",
+          "title": "Frontend 前端"
+        },
+        {
+          "key": "dev-be",
+          "title": "Backend 后端"
+        }
+      ]
+    },
+    {
+      "key": "ai",
+      "title": "AI"
+    },
+    {
+      "key": "design",
+      "title": "设计 Design"
+    },
+    {
+      "key": "tools",
+      "title": "Tools 效率"
+    },
+    {
+      "key": "finance",
+      "title": "理财 Finance"
+    },
+    {
+      "key": "cook",
+      "title": "美食 Recipes"
+    },
+    {
+      "key": "travel",
+      "title": "旅行 Travel"
+    },
+    {
+      "key": "media",
+      "title": "影音 Media"
+    },
+    {
+      "key": "read",
+      "title": "阅读 Reading"
+    },
+    {
+      "key": "life",
+      "title": "生活"
+    }
+  ],
+  "bookmarks": [
+    {
+      "title": "Vue 3 组合式 API 入门 - 掘金",
+      "url": "https://juejin.cn/post/7012345678901234567",
+      "at": "dev-fe",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "The Missing Semester of Your CS Education",
+      "url": "https://missing.csail.mit.edu/",
+      "at": "inbox",
+      "expect": "dev"
+    },
+    {
+      "title": "Notion – The all-in-one workspace",
+      "url": "https://www.notion.so/",
+      "at": "inbox",
+      "expect": "tools"
+    },
+    {
+      "title": "Tokyo Travel Guide | Lonely Planet",
+      "url": "https://www.lonelyplanet.com/japan/tokyo",
+      "at": "inbox",
+      "expect": "travel"
+    },
+    {
+      "title": "国家政务服务平台",
+      "url": "https://www.gjzwfw.gov.cn/",
+      "at": "life",
+      "expect": "life"
+    },
+    {
+      "title": "2024 前端面试题汇总 - 知乎",
+      "url": "https://zhuanlan.zhihu.com/p/680123456",
+      "at": "tools",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "Prompt Engineering Guide 提示工程指南",
+      "url": "https://www.promptingguide.ai/zh",
+      "at": "inbox",
+      "expect": "ai"
+    },
+    {
+      "title": "天天基金网 - 基金净值查询",
+      "url": "https://fund.eastmoney.com/",
+      "at": "inbox",
+      "expect": "finance"
+    },
+    {
+      "title": "IMDb: Ratings, Reviews, and Where to Watch",
+      "url": "https://www.imdb.com/",
+      "at": "media",
+      "expect": "media"
+    },
+    {
+      "title": "Keep - 运动健身，随时随地",
+      "url": "https://www.gotokeep.com/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "健身"
+    },
+    {
+      "title": "Docker 教程 | 菜鸟教程",
+      "url": "https://www.runoob.com/docker/docker-tutorial.html",
+      "at": "inbox",
+      "expect": "dev-be"
+    },
+    {
+      "title": "Coolors 配色方案生成器",
+      "url": "https://coolors.co/",
+      "at": "cook",
+      "expect": "design"
+    },
+    {
+      "title": "Chicken Tikka Masala | RecipeTin Eats",
+      "url": "https://www.recipetineats.com/chicken-tikka-masala/",
+      "at": "cook",
+      "expect": "cook"
+    },
+    {
+      "title": "微信读书 - 让阅读不再孤独",
+      "url": "https://weread.qq.com/",
+      "at": "inbox",
+      "expect": "read"
+    },
+    {
+      "title": "React 官方中文文档",
+      "url": "https://zh-hans.react.dev/",
+      "at": "inbox",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "Kimi 智能助手",
+      "url": "https://kimi.moonshot.cn/",
+      "at": "inbox",
+      "expect": "ai"
+    },
+    {
+      "title": "滴答清单 - 让工作和生活更有序",
+      "url": "https://dida365.com/",
+      "at": "tools",
+      "expect": "tools"
+    },
+    {
+      "title": "Skyscanner: Compare Cheap Flights",
+      "url": "https://www.skyscanner.com/",
+      "at": "life",
+      "expect": "travel"
+    },
+    {
+      "title": "摄影构图的 12 种方法 - 知乎",
+      "url": "https://zhuanlan.zhihu.com/p/267890123",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "摄影"
+    },
+    {
+      "title": "A Tour of Go",
+      "url": "https://go.dev/tour/",
+      "at": "inbox",
+      "expect": "dev-be"
+    },
+    {
+      "title": "Figma: The Collaborative Interface Design Tool",
+      "url": "https://www.figma.com/",
+      "at": "design",
+      "expect": "design"
+    },
+    {
+      "title": "【红烧肉】的做法_红烧肉怎么做_下厨房",
+      "url": "https://www.xiachufang.com/recipe/100123456/",
+      "at": "inbox",
+      "expect": "cook"
+    },
+    {
+      "title": "Letterboxd • Your life in film",
+      "url": "https://letterboxd.com/",
+      "at": "inbox",
+      "expect": "media"
+    },
+    {
+      "title": "【减脂】15 分钟居家燃脂 HIIT_哔哩哔哩",
+      "url": "https://www.bilibili.com/video/BV1hx411V7Ys",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "健身"
+    },
+    {
+      "title": "LeetCode 力扣 - 全球极客挚爱的技术成长平台",
+      "url": "https://leetcode.cn/",
+      "at": "dev",
+      "expect": "dev"
+    },
+    {
+      "title": "Obsidian 入门指南 - 少数派",
+      "url": "https://sspai.com/post/66992",
+      "at": "inbox",
+      "expect": "tools"
+    },
+    {
+      "title": "马蜂窝 - 旅游攻略，自由行",
+      "url": "https://www.mafengwo.cn/",
+      "at": "inbox",
+      "expect": "travel"
+    },
+    {
+      "title": "丁香医生 - 健康科普",
+      "url": "https://dxy.cn/",
+      "at": "inbox",
+      "expect": "life"
+    },
+    {
+      "title": "Vite 官方中文文档",
+      "url": "https://cn.vitejs.dev/",
+      "at": "dev-fe",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "【吴恩达】机器学习课程_哔哩哔哩_bilibili",
+      "url": "https://www.bilibili.com/video/BV164411b7dx",
+      "at": "inbox",
+      "expect": "ai"
+    },
+    {
+      "title": "Yahoo Finance - Stock Market Live",
+      "url": "https://finance.yahoo.com/",
+      "at": "inbox",
+      "expect": "finance"
+    },
+    {
+      "title": "豆瓣电影 Top 250",
+      "url": "https://movie.douban.com/top250",
+      "at": "inbox",
+      "expect": "media"
+    },
+    {
+      "title": "蜂鸟网 - 摄影器材评测",
+      "url": "https://www.fengniao.com/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "摄影"
+    },
+    {
+      "title": "Spring Boot Reference Documentation",
+      "url": "https://docs.spring.io/spring-boot/docs/current/reference/html/",
+      "at": "inbox",
+      "expect": "dev-be"
+    },
+    {
+      "title": "Dribbble - Discover the World's Top Designers",
+      "url": "https://dribbble.com/",
+      "at": "inbox",
+      "expect": "design"
+    },
+    {
+      "title": "糖醋排骨的做法 - 豆果美食",
+      "url": "https://www.douguo.com/cookbook/2650183.html",
+      "at": "inbox",
+      "expect": "cook"
+    },
+    {
+      "title": "Goodreads | Meet your next favorite book",
+      "url": "https://www.goodreads.com/",
+      "at": "read",
+      "expect": "read"
+    },
+    {
+      "title": "JavaScript Guide - JavaScript | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide",
+      "at": "inbox",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "ChatGPT",
+      "url": "https://chat.openai.com/",
+      "at": "finance",
+      "expect": "ai"
+    },
+    {
+      "title": "Raycast - Your shortcut to everything",
+      "url": "https://www.raycast.com/",
+      "at": "inbox",
+      "expect": "tools"
+    },
+    {
+      "title": "携程旅行 - 机票酒店预订",
+      "url": "https://www.ctrip.com/",
+      "at": "travel",
+      "expect": "travel"
+    },
+    {
+      "title": "500px: Discover Great Photography",
+      "url": "https://500px.com/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "摄影"
+    },
+    {
+      "title": "PostgreSQL 15 中文文档",
+      "url": "https://postgres.cn/docs/15/",
+      "at": "inbox",
+      "expect": "dev-be"
+    },
+    {
+      "title": "通义千问 - 阿里云",
+      "url": "https://tongyi.aliyun.com/",
+      "at": "inbox",
+      "expect": "ai"
+    },
+    {
+      "title": "Three-fund portfolio - Bogleheads",
+      "url": "https://www.bogleheads.org/wiki/Three-fund_portfolio",
+      "at": "finance",
+      "expect": "finance"
+    },
+    {
+      "title": "哔哩哔哩 (゜-゜)つロ 干杯~-bilibili",
+      "url": "https://www.bilibili.com/",
+      "at": "inbox",
+      "expect": "media"
+    },
+    {
+      "title": "StrongLifts 5x5: Beginner Strength Training Program",
+      "url": "https://stronglifts.com/5x5/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "健身"
+    },
+    {
+      "title": "Pro Git 中文版",
+      "url": "https://git-scm.com/book/zh/v2",
+      "at": "inbox",
+      "expect": "dev"
+    },
+    {
+      "title": "少数派 - 高效工作，品质生活",
+      "url": "https://sspai.com/",
+      "at": "tools",
+      "expect": "tools"
+    },
+    {
+      "title": "Meal Prep Ideas - Budget Bytes",
+      "url": "https://www.budgetbytes.com/category/meal-prep/",
+      "at": "inbox",
+      "expect": "cook"
+    },
+    {
+      "title": "中国天气网 - 天气预报",
+      "url": "https://www.weather.com.cn/",
+      "at": "design",
+      "expect": "life"
+    },
+    {
+      "title": "A Complete Guide to Flexbox | CSS-Tricks",
+      "url": "https://css-tricks.com/snippets/css/a-guide-to-flexbox/",
+      "at": "inbox",
+      "expect": "dev-fe"
+    },
+    {
+      "title": "Hugging Face – The AI community building the future",
+      "url": "https://huggingface.co/",
+      "at": "ai",
+      "expect": "ai"
+    },
+    {
+      "title": "雪球 - 聪明的投资者都在这里",
+      "url": "https://xueqiu.com/",
+      "at": "inbox",
+      "expect": "finance"
+    },
+    {
+      "title": "穷游网 - 出境旅行指南",
+      "url": "https://www.qyer.com/",
+      "at": "inbox",
+      "expect": "travel"
+    },
+    {
+      "title": "DPReview: Digital Photography Reviews",
+      "url": "https://www.dpreview.com/",
+      "at": "inbox",
+      "expect": null,
+      "expectNew": "摄影"
+    },
+    {
+      "title": "Redis 持久化机制详解 - 博客园",
+      "url": "https://www.cnblogs.com/itzhouq/p/redis-persistence.html",
+      "at": "dev-be",
+      "expect": "dev-be"
+    },
+    {
+      "title": "站酷 ZCOOL - 设计师互动平台",
+      "url": "https://www.zcool.com.cn/",
+      "at": "inbox",
+      "expect": "design"
+    },
+    {
+      "title": "Classic Margherita Pizza Recipe | Serious Eats",
+      "url": "https://www.seriouseats.com/margherita-pizza",
+      "at": "inbox",
+      "expect": "cook"
+    },
+    {
+      "title": "豆瓣读书 - 新书速递",
+      "url": "https://book.douban.com/",
+      "at": "inbox",
+      "expect": "read"
+    }
+  ]
+}

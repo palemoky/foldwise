@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Smart Bookmarks 设置</title>
+    <style>
+      body {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 14px;
+        color: #222;
+      }
+      h1 { font-size: 20px; margin: 0 0 16px; }
+      h2 { font-size: 16px; margin: 0 0 8px; }
+      section { margin-bottom: 28px; }
+      label.field { display: block; margin-bottom: 10px; font-size: 13px; }
+      label.field span { display: block; margin-bottom: 4px; color: #666; }
+      input[type='text'], input[type='password'], input[type='url'], select {
+        width: 100%; box-sizing: border-box; padding: 8px;
+        border: 1px solid #ccc; border-radius: 6px; font-size: 14px; background: white; color: inherit;
+      }
+      button {
+        padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer;
+        background: #4a6cf7; color: white; font-size: 14px;
+      }
+      button.secondary { background: #e5e7eb; color: #333; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      .row { display: flex; gap: 8px; align-items: center; }
+      .row > input { flex: 1; }
+      .radios label { display: block; padding: 4px 0; }
+      .muted { color: #888; font-size: 13px; }
+      .msg { font-size: 13px; margin-top: 8px; min-height: 16px; }
+      .msg.err { color: #d33; }
+      .msg.ok { color: #1a8f4a; }
+      .note { background: #f0f4ff; border-radius: 8px; padding: 10px; font-size: 13px; margin-bottom: 12px; line-height: 1.6; }
+      .actions { display: flex; gap: 8px; margin-top: 12px; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #1e1e1e; color: #ddd; }
+        label.field span { color: #aaa; }
+        input[type='text'], input[type='password'], input[type='url'], select {
+          background: #2a2a2a; border-color: #444; color: #ddd;
+        }
+        button.secondary { background: #3a3a3a; color: #ddd; }
+        .note { background: #2a3350; }
+        .msg.err { color: #ff7b7b; }
+        .msg.ok { color: #5fd38d; }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Smart Bookmarks 设置</h1>
+
+    <section>
+      <h2>使用哪个引擎</h2>
+      <div class="radios" id="engine-radios">
+        <label><input type="radio" name="engine" value="auto" /> 自动（推荐）</label>
+        <div class="muted" style="margin-left: 22px">按「Chrome 本地模型 → 自己的 API Key → 账户积分」的顺序，用第一个可用的；只有前两档之间会自动切换，用到积分时会明确告诉你。</div>
+        <label><input type="radio" name="engine" value="local" /> Chrome 本地模型</label>
+        <label><input type="radio" name="engine" value="byok" /> 自己的 API Key</label>
+        <label><input type="radio" name="engine" value="cloud" /> 账户积分</label>
+      </div>
+      <label style="display: block; margin-top: 12px">
+        <input type="checkbox" id="auto-classify-credits" /> 收藏网页时的自动推荐也可以使用账户积分（每次推荐扣 1 积分）
+      </label>
+      <div class="muted" style="margin-left: 22px">默认关闭：没有可用的免费引擎时，收藏网页不会自动推荐文件夹，也不会扣积分。「整理收藏夹」用到积分前总会先问你。</div>
+    </section>
+
+    <section>
+      <h2>自己的 API Key</h2>
+      <div class="note">
+        Key 只保存在这台电脑的浏览器里，请求由插件直接发给该服务商，不经过 Smart Bookmarks 的服务器。发送的内容只有书签标题、网址和文件夹名。
+      </div>
+      <label class="field">
+        <span>服务商</span>
+        <select id="preset">
+          <option value="">自定义</option>
+          <option value="https://api.openai.com/v1">OpenAI</option>
+          <option value="https://api.deepseek.com/v1">DeepSeek</option>
+          <option value="https://generativelanguage.googleapis.com/v1beta/openai">Google Gemini</option>
+          <option value="https://openrouter.ai/api/v1">OpenRouter</option>
+          <option value="http://localhost:11434/v1">本机 Ollama</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>接口地址（baseUrl）</span>
+        <input type="url" id="base-url" placeholder="https://api.example.com/v1" autocomplete="off" />
+      </label>
+      <label class="field">
+        <span>API Key</span>
+        <div class="row">
+          <input type="password" id="api-key" autocomplete="off" />
+          <button type="button" class="secondary" id="toggle-key">显示</button>
+        </div>
+      </label>
+      <label class="field">
+        <span>模型名</span>
+        <div class="row">
+          <input type="text" id="model" list="model-list" autocomplete="off" />
+          <button type="button" class="secondary" id="list-models">获取模型列表</button>
+        </div>
+        <datalist id="model-list"></datalist>
+      </label>
+      <div class="actions">
+        <button type="button" class="secondary" id="test">测试连接</button>
+        <button type="button" id="save">保存</button>
+        <button type="button" class="secondary" id="clear">清除</button>
+      </div>
+      <div class="msg" id="byok-msg"></div>
+    </section>
+
+    <section>
+      <h2>Chrome 本地模型</h2>
+      <section id="local-model"></section>
+    </section>
+
+    <script type="module" src="/src/options.ts"></script>
+    <script type="module" src="/src/options-local.ts"></script>
+  </body>
+</html>

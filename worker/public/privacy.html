@@ -12,24 +12,36 @@
   </head>
   <body>
     <h1>隐私政策 / Privacy Policy</h1>
-    <p>最后更新：2026-07-08</p>
+    <p>最后更新：2026-12-12</p>
+
+    <p>Smart Bookmarks 有三种 AI 引擎，你的数据去向取决于你用的是哪一种。插件的设置页和每次整理结果都会标明当前使用的引擎。</p>
+
+    <h2>三种引擎的数据去向</h2>
+    <ul>
+      <li><strong>Chrome 本地模型</strong>：全部在你的电脑上运行。书签数据<strong>不离开你的设备</strong>，我们收不到任何内容。</li>
+      <li><strong>你自己的 API Key</strong>：书签的标题、网址、文件夹名称由插件<strong>直接发送给你填写的那家服务商</strong>，不经过我们的服务器。API Key 只保存在你这台电脑的浏览器里。这些数据之后如何处理，以该服务商的隐私政策为准。</li>
+      <li><strong>账户积分</strong>：书签的标题、网址、文件夹名称发送到我们的服务器，再转发给 AI 模型服务（经 Cloudflare AI Gateway）。只有这种方式需要登录。</li>
+    </ul>
 
     <h2>我们收集什么</h2>
     <ul>
-      <li><strong>账户信息</strong>：你的邮箱地址（或 Google 账号标识），用于登录和积分记账。</li>
-      <li><strong>书签元数据</strong>：仅在你使用分类推荐或一键整理时，上传书签的<strong>标题、网址、文件夹名称</strong>用于 AI 分析。</li>
+      <li><strong>不登录时</strong>：我们不收集任何信息。</li>
+      <li><strong>账户信息</strong>（仅在你登录后）：你的邮箱地址（或 Google 账号标识），用于登录和积分记账。</li>
+      <li><strong>书签元数据</strong>（仅在你使用账户积分引擎时）：书签的<strong>标题、网址、文件夹名称</strong>，用于 AI 分析。</li>
     </ul>
 
     <h2>我们不收集什么</h2>
     <ul>
       <li>不读取、不上传任何网页内容；</li>
       <li>不收集浏览历史；</li>
+      <li>不接触你的 API Key；</li>
       <li>不出售、不共享你的任何数据给第三方用于广告或画像。</li>
     </ul>
 
     <h2>数据如何处理</h2>
     <ul>
-      <li>书签元数据仅在处理请求时发送给 AI 模型服务（经 Cloudflare AI Gateway 转发），<strong>不做持久存储</strong>；整理方案会保留用于「撤销」功能。</li>
+      <li>使用账户积分引擎时，书签元数据仅在处理请求时发送给 AI 模型服务；生成的整理方案会保存在服务器上，用于记录整理任务的状态。</li>
+      <li>用于「撤销」的记录（书签原来的位置）只保存在你的浏览器里。</li>
       <li>账户与积分数据存储在 Cloudflare 的数据中心（D1）。</li>
       <li>所有传输均通过 HTTPS 加密。</li>
     </ul>
@@ -38,6 +50,6 @@
     <p>你可以随时联系我们删除账户及全部关联数据：<a href="mailto:support@example.com">support@example.com</a>（域名启用后更新）。</p>
 
     <h2>English Summary</h2>
-    <p>We only collect your email (for sign-in) and bookmark metadata (title, URL, folder names) when you actively use AI features. We never read page content or browsing history, never sell your data, and don't persist bookmark data beyond what's needed for the undo feature. Contact us anytime to delete your account and data.</p>
+    <p>Smart Bookmarks offers three AI engines. With Chrome's on-device model, your bookmarks never leave your computer. With your own API key, bookmark metadata (title, URL, folder names) goes directly from the extension to the provider you chose and never passes through our servers; the key is stored only in your browser. With account credits, that same metadata is sent to our server and forwarded to an AI model provider, and we store your email for sign-in. We never read page content or browsing history and never sell your data. Contact us anytime to delete your account and data.</p>
   </body>
 </html>

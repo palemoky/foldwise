@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Smart Bookmarks · 调试</title>
+    <style>
+      body { max-width: 860px; margin: 24px auto; padding: 0 16px; font: 14px/1.6 system-ui, sans-serif; color: #222; }
+      h1 { font-size: 20px; }
+      h2 { font-size: 16px; margin-top: 28px; }
+      button { padding: 8px 14px; border: none; border-radius: 6px; background: #4a6cf7; color: #fff; cursor: pointer; font-size: 14px; }
+      button.secondary { background: #e5e7eb; color: #333; }
+      button:disabled { opacity: 0.5; }
+      textarea { width: 100%; height: 360px; box-sizing: border-box; font: 12px/1.5 ui-monospace, monospace; }
+      .muted { color: #777; }
+      .warn { background: #c62828; color: #fff; padding: 10px 14px; border-radius: 6px; font-weight: 600; }
+      select { padding: 6px; font-size: 14px; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #1e1e1e; color: #ddd; }
+        textarea { background: #2a2a2a; color: #ddd; border-color: #444; }
+        button.secondary { background: #3a3a3a; color: #ddd; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="warn">
+      警告：「测试书签」会删除当前 Chrome profile 里的全部书签。只能在 npm run dev:chrome 启动的隔离 profile 里使用，不要在日常 profile 里点。
+    </div>
+    <h1>Smart Bookmarks · 调试页</h1>
+    <p class="muted">只在 dev 构建里存在。请只在 <code>npm run dev:chrome</code> 启动的 profile 里使用。</p>
+
+    <h2>测试书签</h2>
+    <p>
+      <select id="fx-select"></select>
+      <span id="fx-desc" class="muted"></span>
+    </p>
+    <button id="fx-seed">清空并灌入</button>
+    <button id="fx-clear" class="secondary">清空全部书签</button>
+    <button id="fx-export" class="secondary">导出当前书签树</button>
+    <button id="fx-compare" class="secondary">与上次导出比较</button>
+    <button id="fx-copy" class="secondary">复制</button>
+    <p id="fx-status" class="muted"></p>
+    <textarea id="fx-out" readonly placeholder="导出结果（只含 title / url / children）"></textarea>
+
+    <h2>命中率评估</h2>
+    <p class="muted">
+      用 fixture 的标准答案量化所选引擎的分类质量，不读写真实书签。直接调用所选引擎，不经过自动降级。
+    </p>
+    <p>
+      <select id="ev-fixture"></select>
+      <select id="ev-engine"></select>
+      <select id="ev-mode">
+        <option value="classify">单条分类</option>
+        <option value="organize">整库整理</option>
+      </select>
+      样本数上限 <input id="ev-limit" type="number" min="1" value="20" style="width: 70px" />
+    </p>
+    <button id="ev-start">开始</button>
+    <button id="ev-cancel" class="secondary">取消</button>
+    <button id="ev-copy" class="secondary">复制</button>
+    <span id="ev-cost" hidden style="color: #c62828; font-weight: 600">会扣除账户积分</span>
+    <p id="ev-status" class="muted"></p>
+    <textarea id="ev-out" readonly placeholder="评估报告（Markdown）"></textarea>
+
+    <h2>本地模型摸底</h2>
+    <p>
+      检查 Chrome 内置模型能否使用、中文分类效果、service worker 里能否调用。首次运行会下载模型（数 GB），
+      进度显示在下方。
+    </p>
+    <button id="spike-run">运行</button>
+    <button id="spike-copy" class="secondary">复制结果</button>
+    <p id="spike-status" class="muted"></p>
+    <textarea id="spike-out" readonly placeholder="结果会显示在这里，跑完后复制给 Claude"></textarea>
+
+    <script type="module" src="/src/dev/panel.ts"></script>
+    <script type="module" src="/src/dev/eval-panel.ts"></script>
+    <script type="module" src="/src/dev/spike.ts"></script>
+  </body>
+</html>

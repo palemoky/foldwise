@@ -1,14 +1,9 @@
+import type { PendingSuggestion } from './background';
 import { api, ApiError, getToken, setToken } from './api';
-import {
-  adoptSuggestion,
-  applyPlan,
-  collectAll,
-  countBookmarks,
-  undoPlan,
-  type OrganizePlan,
-  type Suggestion,
-  type UndoSnapshot,
-} from './bookmarks';
+import { createEngines } from './ai/engines';
+import { planEngines } from './ai/resolve';
+import { ENGINE_LABELS } from './ai/types';
+import { ADOPT_UNDO_KEY, adoptSuggestion, countBookmarks, undoPlan, type UndoSnapshot } from './bookmarks';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const show = (id: string, visible: boolean) => $(id).classList.toggle('hidden', !visible);
@@ -17,6 +12,81 @@ function setMsg(id: string, text: string, isError = false) {
   const el = $(id);
   el.textContent = text;
   el.className = isError ? 'msg err' : 'msg';
+}
+
+// ---- 主功能：不需要登录 ----
+
+$('open-app').addEventListener('click', () => {
+  void chrome.tabs.create({ url: chrome.runtime.getURL('app.html') });
+});
+
+$('open-options').addEventListener('click', (e) => {
+  e.preventDefault();
+  void chrome.runtime.openOptionsPage();
+});
+
+async function refreshStats() {
+  const tree = await chrome.bookmarks.getTree();
+  $('stats').textContent = `共 ${countBookmarks(tree)} 条书签`;
+}
+
+async function refreshEngineLine() {
+  const { order } = await planEngines(createEngines());
+  if (order.length === 0) setMsg('engine-line', '还没有可用的 AI 引擎，请先到「设置」里选一种', true);
+  else setMsg('engine-line', `当前引擎：${ENGINE_LABELS[order[0]]}${order[0] === 'cloud' ? '（整理时会扣积分）' : ''}`);
+}
+
+async function renderLastSuggestion() {
+  const { lastSuggestion } = (await chrome.storage.session.get('lastSuggestion')) as {
+    lastSuggestion?: PendingSuggestion;
+  };
+  const el = $('last-suggestion');
+  el.textContent = '';
+  if (!lastSuggestion) return show('last-suggestion', false);
+
+  const { bookmarkId, bookmarkTitle, suggestion, engineId, target } = lastSuggestion;
+  el.append(`「${bookmarkTitle}」建议归入 ${target}（${ENGINE_LABELS[engineId]}）`);
+  const btn = document.createElement('button');
+  btn.textContent = '采纳';
+  btn.style.marginLeft = '6px';
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      const snapshot = await adoptSuggestion(bookmarkId, suggestion);
+      await chrome.storage.session.remove('lastSuggestion');
+      await renderAdoptUndo(`已把「${bookmarkTitle}」移到 ${target}`, snapshot.jobId);
+    } catch (err) {
+      el.textContent = `没能移动：${err instanceof Error ? err.message : String(err)}`;
+      await chrome.storage.session.remove('lastSuggestion');
+    }
+  });
+  el.append(btn);
+  show('last-suggestion', true);
+}
+
+/** 采纳之后给一次撤销机会 */
+async function renderAdoptUndo(text: string, jobId: string) {
+  const el = $('last-suggestion');
+  el.textContent = `${text} `;
+  const undo = document.createElement('a');
+  undo.href = '#';
+  undo.textContent = '撤销';
+  undo.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const { [ADOPT_UNDO_KEY]: snapshot } = (await chrome.storage.local.get(ADOPT_UNDO_KEY)) as {
+      [key: string]: UndoSnapshot | undefined;
+    };
+    // 只撤销刚才这一条：期间后台可能又采纳了别的建议，快照已经换成那一条的了
+    if (snapshot?.jobId !== jobId) {
+      el.textContent = '这条已经不能撤销了';
+      return;
+    }
+    await undoPlan(snapshot);
+    await chrome.storage.local.remove(ADOPT_UNDO_KEY);
+    el.textContent = '已撤销';
+  });
+  el.append(undo);
+  show('last-suggestion', true);
 }
 
 // ---- 登录 ----
@@ -56,7 +126,7 @@ $('logout').addEventListener('click', async (e) => {
   await init();
 });
 
-// ---- 账户与统计 ----
+// ---- 账户 ----
 
 let userRegion: 'cn' | 'intl' = 'cn';
 
@@ -136,161 +206,41 @@ $('redeem-btn').addEventListener('click', async () => {
   }
 });
 
-async function refreshStats() {
-  const tree = await chrome.bookmarks.getTree();
-  $('stats').textContent = `共 ${countBookmarks(tree)} 条书签`;
-}
-
-async function renderLastSuggestion() {
-  const { lastSuggestion } = (await chrome.storage.session.get('lastSuggestion')) as {
-    lastSuggestion?: { bookmarkId: string; bookmarkTitle: string; suggestion: Suggestion };
-  };
-  if (!lastSuggestion) return;
-  const { bookmarkId, bookmarkTitle, suggestion } = lastSuggestion;
-  const target = suggestion.newFolderName ? `新文件夹「${suggestion.newFolderName}」` : '建议的文件夹';
-  const el = $('last-suggestion');
-  el.innerHTML = '';
-  el.append(`「${bookmarkTitle}」建议归入 ${target} `);
-  const btn = document.createElement('button');
-  btn.textContent = '采纳';
-  btn.style.marginLeft = '6px';
-  btn.addEventListener('click', async () => {
-    await adoptSuggestion(bookmarkId, suggestion);
-    await chrome.storage.session.remove('lastSuggestion');
-    show('last-suggestion', false);
-  });
-  el.append(btn);
-  show('last-suggestion', true);
-}
-
-// ---- 一键整理 ----
-
-let currentPlan: { jobId: string; plan: OrganizePlan } | null = null;
-let folderPathCache = new Map<string, string>();
-
-$('organize-btn').addEventListener('click', async () => {
-  const btn = $<HTMLButtonElement>('organize-btn');
-  btn.disabled = true;
-  setMsg('organize-msg', 'AI 正在生成整理方案，书签多时需要一两分钟…');
-  try {
-    const { bookmarks, folderTree, folderPaths } = await collectAll();
-    folderPathCache = folderPaths;
-    if (bookmarks.length === 0) return setMsg('organize-msg', '没有可整理的书签', true);
-
-    const res = await api<{ jobId: string; plan: OrganizePlan; cost: number; balance: number }>(
-      '/organize/preview',
-      { bookmarks, folderTree },
-    );
-    currentPlan = { jobId: res.jobId, plan: res.plan };
-    renderPlan(res.plan, bookmarks);
-    setMsg('organize-msg', `已扣 ${res.cost} 积分，余额 ${res.balance}`);
-    await refreshAccount();
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 402) setMsg('organize-msg', '积分不足，请先充值', true);
-    else setMsg('organize-msg', err instanceof ApiError ? err.message : '生成失败，请稍后再试', true);
-  } finally {
-    btn.disabled = false;
-  }
-});
-
-function renderPlan(plan: OrganizePlan, bookmarks: { id: string; title: string; parentId?: string }[]) {
-  const titleById = new Map(bookmarks.map((b) => [b.id, b.title]));
-  const tempTitles = new Map(plan.createFolders.map((f) => [f.tempId, `${f.title}（新建）`]));
-  const list = $('plan-list');
-  list.innerHTML = '';
-
-  if (plan.moves.length === 0) {
-    $('plan-summary').textContent = 'AI 认为你的收藏夹已经很整齐，没有需要移动的书签 🎉';
-    show('preview', true);
-    show('organize', false);
-    $<HTMLButtonElement>('apply-btn').disabled = true;
-    return;
-  }
-
-  $('plan-summary').textContent =
-    `${plan.moves.length} 条书签待移动` + (plan.createFolders.length ? `，新建 ${plan.createFolders.length} 个文件夹` : '');
-  for (const m of plan.moves) {
-    const div = document.createElement('div');
-    div.className = 'move';
-    const from = bookmarks.find((b) => b.id === m.bookmarkId)?.parentId;
-    const target = tempTitles.get(m.toFolderId) ?? folderPathCache.get(m.toFolderId) ?? m.toFolderId;
-    div.innerHTML = `${escapeHtml(titleById.get(m.bookmarkId) ?? m.bookmarkId)}<br>　${escapeHtml(
-      folderPathCache.get(from ?? '') ?? '未知',
-    )} → <b>${escapeHtml(target)}</b>`;
-    list.append(div);
-  }
-  $<HTMLButtonElement>('apply-btn').disabled = false;
-  show('preview', true);
-  show('organize', false);
-}
-
-$('apply-btn').addEventListener('click', async () => {
-  if (!currentPlan) return;
-  const btn = $<HTMLButtonElement>('apply-btn');
-  btn.disabled = true;
-  try {
-    const snapshot = await applyPlan(currentPlan.jobId, currentPlan.plan);
-    await chrome.storage.local.set({ undoSnapshot: snapshot });
-    await api('/organize/apply', { jobId: currentPlan.jobId });
-    currentPlan = null;
-    show('preview', false);
-    show('organize', true);
-    show('undo-btn', true);
-    setMsg('organize-msg', '整理完成 ✅ 不满意可撤销');
-    await refreshStats();
-  } catch (err) {
-    setMsg('organize-msg', `应用失败：${err instanceof Error ? err.message : String(err)}`, true);
-    btn.disabled = false;
-  }
-});
-
-$('cancel-btn').addEventListener('click', () => {
-  currentPlan = null;
-  show('preview', false);
-  show('organize', true);
-  setMsg('organize-msg', '已放弃该方案（积分不退还，方案基于本次生成）');
-});
-
-$('undo-btn').addEventListener('click', async () => {
-  const { undoSnapshot } = (await chrome.storage.local.get('undoSnapshot')) as { undoSnapshot?: UndoSnapshot };
-  if (!undoSnapshot) return;
-  const btn = $<HTMLButtonElement>('undo-btn');
-  btn.disabled = true;
-  try {
-    await undoPlan(undoSnapshot);
-    await api('/organize/revert', { jobId: undoSnapshot.jobId }).catch(() => {});
-    await chrome.storage.local.remove('undoSnapshot');
-    show('undo-btn', false);
-    setMsg('organize-msg', '已恢复到整理前的状态');
-  } finally {
-    btn.disabled = false;
-  }
-});
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-}
-
 // ---- 初始化 ----
 
-async function init() {
+/** 账户区：只有用「账户积分」引擎才需要，登录与否不影响上面的主功能 */
+async function initAccount() {
   const token = await getToken();
   show('login', !token);
   show('main', !!token);
   show('credits', false);
   if (!token) return;
-
-  await refreshStats();
   try {
     await refreshAccount();
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return init(); // 会话过期 → 登录态
+    if (err instanceof ApiError && err.status === 401) return initAccount(); // 会话过期 → 登录态
     setMsg('account', '无法连接服务器', true);
   }
-  await renderLastSuggestion();
   await renderBilling();
-  const { undoSnapshot } = await chrome.storage.local.get('undoSnapshot');
-  show('undo-btn', !!undoSnapshot);
 }
 
+// 登录、退出之后重新渲染账户区和引擎状态
+async function init() {
+  await initAccount();
+  await refreshEngineLine();
+}
+
+// 仅 dev 构建：调试页入口
+if (import.meta.env.MODE === 'development') {
+  const a = document.createElement('a');
+  a.href = chrome.runtime.getURL('dev.html');
+  a.target = '_blank';
+  a.textContent = '🛠 调试页';
+  a.className = 'muted';
+  a.style.cssText = 'display:block;margin-top:12px';
+  document.body.append(a);
+}
+
+void refreshStats();
+void renderLastSuggestion();
 void init();

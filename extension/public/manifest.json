@@ -17,5 +17,7 @@
     "48": "icon48.png",
     "128": "icon128.png"
   },
-  "permissions": ["bookmarks", "storage", "notifications"]
+  "permissions": ["bookmarks", "storage", "notifications"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "options_ui": { "page": "options.html", "open_in_tab": true }
 }
