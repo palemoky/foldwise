@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createByokEngine, listByokModels, testByokConfig } from '../src/ai/byok';
+import { createByokEngine, listByokModels, resetByokQuirks, testByokConfig } from '../src/ai/byok';
 import { EngineError } from '../src/ai/errors';
 import type { ByokConfig } from '../src/ai/settings';
 
@@ -18,6 +18,7 @@ const okBody = (content: string) => ({ choices: [{ message: { content } }] });
 beforeEach(() => {
   store = { settings: { engine: 'auto', byok: config } };
   granted = true;
+  resetByokQuirks();
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('chrome', {
@@ -43,7 +44,7 @@ describe('chat 请求', () => {
     expect(url).toBe('https://api.example.com/v1/chat/completions');
     expect(init.headers.Authorization).toBe(`Bearer ${KEY}`);
     const body = JSON.parse(init.body);
-    expect(body).toMatchObject({ model: 'm1', temperature: 0, response_format: { type: 'json_object' } });
+    expect(body).toMatchObject({ model: 'm1', temperature: 0, response_format: { type: 'json_object' }, thinking: { type: 'disabled' } });
     expect(body.messages[0].role).toBe('user');
   });
 
@@ -54,17 +55,57 @@ describe('chat 请求', () => {
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
   });
 
-  it('400 后去掉 response_format 重试', async () => {
-    fetchMock.mockResolvedValueOnce(reply('bad', 400)).mockResolvedValueOnce(reply(okBody('{"folderId":"1"}')));
+  it('400 后先去掉 thinking 重试，并记住', async () => {
+    fetchMock.mockResolvedValueOnce(reply('bad', 400)).mockImplementation(async () => reply(okBody('{"folderId":"1"}')));
     const s = await createByokEngine().classify(input);
     expect(s.folderId).toBe('1');
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body).response_format).toBeUndefined();
+    const second = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(second.thinking).toBeUndefined();
+    expect(second.response_format).toEqual({ type: 'json_object' });
+    // 下一次调用不再带 thinking，也就不会再撞 400
+    await createByokEngine().classify(input);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body).thinking).toBeUndefined();
+  });
+
+  it('仍然 400 时再去掉 response_format 重试', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply('bad', 400))
+      .mockResolvedValueOnce(reply('bad', 400))
+      .mockResolvedValueOnce(reply(okBody('{"folderId":"1"}')));
+    const s = await createByokEngine().classify(input);
+    expect(s.folderId).toBe('1');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const third = JSON.parse(fetchMock.mock.calls[2][1].body);
+    expect(third.thinking).toBeUndefined();
+    expect(third.response_format).toBeUndefined();
+  });
+
+  it('一直 400 时报错，不记住任何参数', async () => {
+    fetchMock.mockImplementation(async () => reply('bad', 400));
+    await expect(createByokEngine().classify(input)).rejects.toBeInstanceOf(EngineError);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await expect(createByokEngine().classify(input)).rejects.toBeInstanceOf(EngineError);
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body).thinking).toEqual({ type: 'disabled' });
   });
 
   it('空 content 抛错', async () => {
     fetchMock.mockResolvedValue(reply(okBody('')));
     await expect(createByokEngine().classify(input)).rejects.toBeInstanceOf(EngineError);
+  });
+
+  it('关了思考仍然只有思考内容时，提示换模型，不重试', async () => {
+    const blank = { choices: [{ finish_reason: 'length', message: { content: '', reasoning_content: '想了很久' } }] };
+    fetchMock.mockImplementation(async () => reply(blank));
+    await expect(createByokEngine().classify(input)).rejects.toThrow('思考');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('全空白的 content 重试一次', async () => {
+    fetchMock.mockResolvedValueOnce(reply(okBody('   '))).mockResolvedValueOnce(reply(okBody('{"folderId":"1"}')));
+    expect((await createByokEngine().classify(input)).folderId).toBe('1');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('传递 signal', async () => {

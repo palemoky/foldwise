@@ -63,30 +63,82 @@ async function post(config: ByokConfig, body: Record<string, unknown>, signal?: 
   }
 }
 
+interface Reply {
+  content: string;
+  /** 模型把输出花在了思考上：有思考内容，或者输出因为长度被截断 */
+  thought: boolean;
+}
+
+/** 某个「接口地址 + 模型」不接受的可选参数。记住后不用每次都先撞一次 400 */
+interface Quirks {
+  noThinkingParam?: boolean;
+  noJsonMode?: boolean;
+}
+const quirks = new Map<string, Quirks>();
+
+/** 仅供测试：清掉记住的参数兼容情况 */
+export function resetByokQuirks(): void {
+  quirks.clear();
+}
+
+// 分类不需要思考：默认开启思考的模型（如 deepseek-flash，2026-12 实测）会把 max_tokens 用在思考上，
+// content 为空，而且更慢更贵。所以默认带上 thinking: disabled（DeepSeek、智谱、火山等用这个写法）。
+// 不认识这个参数的服务会回 400，那时去掉重发，并记住。
+async function send(
+  config: ByokConfig,
+  prompt: string,
+  maxTokens: number,
+  signal?: AbortSignal,
+): Promise<Reply> {
+  const key = `${normalizeBase(config.baseUrl)}\n${config.model}`;
+  const known = quirks.get(key) ?? {};
+  const body: Record<string, unknown> = {
+    model: config.model,
+    messages: [{ role: 'user', content: prompt }],
+    max_tokens: maxTokens,
+    temperature: 0,
+  };
+  if (!known.noJsonMode) body.response_format = { type: 'json_object' };
+  if (!known.noThinkingParam) body.thinking = { type: 'disabled' };
+
+  let res = await post(config, body, signal);
+  // 400 时按顺序去掉可选参数重发：先 thinking，再 response_format
+  for (const param of ['thinking', 'response_format']) {
+    if (res.status !== 400) break;
+    if (!(param in body)) continue;
+    delete body[param];
+    res = await post(config, body, signal);
+  }
+  if (!res.ok) throw await httpError(res, config.apiKey);
+  quirks.set(key, { noThinkingParam: !('thinking' in body), noJsonMode: !('response_format' in body) });
+
+  const data = (await res.json().catch(() => null)) as {
+    choices?: { finish_reason?: unknown; message?: { content?: unknown; reasoning_content?: unknown; reasoning?: unknown } }[];
+  } | null;
+  const choice = data?.choices?.[0];
+  const message = choice?.message;
+  const content = typeof message?.content === 'string' ? message.content.trim() : '';
+  const reasoning = message?.reasoning_content ?? message?.reasoning;
+  return { content, thought: (typeof reasoning === 'string' && reasoning.length > 0) || choice?.finish_reason === 'length' };
+}
+
 async function complete(
   config: ByokConfig,
   prompt: string,
   maxTokens: number,
   signal?: AbortSignal,
 ): Promise<string> {
-  const body: Record<string, unknown> = {
-    model: config.model,
-    messages: [{ role: 'user', content: prompt }],
-    max_tokens: maxTokens,
-    temperature: 0,
-    response_format: { type: 'json_object' },
-  };
-  let res = await post(config, body, signal);
-  if (res.status === 400) {
-    // 有些兼容服务不支持 response_format，去掉再试一次
-    delete body.response_format;
-    res = await post(config, body, signal);
+  let reply = await send(config, prompt, maxTokens, signal);
+  // 没在思考却全是空白：JSON 模式下有的服务偶尔会这样（DeepSeek 文档建议重试）
+  if (!reply.content && !reply.thought) reply = await send(config, prompt, maxTokens, signal);
+  if (!reply.content) {
+    // 已经要求过关掉思考（或服务不支持关），模型还是把输出用在了思考上：只能换模型
+    throw new EngineError(
+      reply.thought ? '这个模型把输出都用在了思考上，没有给出答案。请换一个不带思考的模型' : '模型返回了空内容',
+      'byok',
+    );
   }
-  if (!res.ok) throw await httpError(res, config.apiKey);
-  const data = (await res.json().catch(() => null)) as { choices?: { message?: { content?: unknown } }[] } | null;
-  const content = data?.choices?.[0]?.message?.content;
-  if (typeof content !== 'string' || !content.trim()) throw new EngineError('模型返回了空内容', 'byok', res.status);
-  return content;
+  return reply.content;
 }
 
 async function makeChat(): Promise<ChatFn> {
@@ -117,7 +169,7 @@ export function createByokEngine(): Engine {
 
 export async function testByokConfig(config: ByokConfig): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    await complete(config, '请只回复 {"ok":true}', 16);
+    await complete(config, '请只回复 JSON：{"ok":true}', 16);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
