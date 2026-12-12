@@ -38,8 +38,10 @@ export function safeHost(url: string): string {
   return match ? match[1] : '';
 }
 
-// prompt 的三条规则各对应一类实测到的错误（2026-12-12，Chrome 本地模型，zh fixture）：
-// 选了上级而不是更具体的子文件夹；该新建时硬塞进沾点边的文件夹；把顶层的书签栏当成目标。
+// prompt 的规则各对应一类实测到的错误（2026-12-12，Chrome 本地模型，zh fixture）：
+// 选了上级而不是更具体的子文件夹；该新建时硬塞进沾点边的文件夹；把顶层的书签栏当成目标；
+// 给中文书签起英文文件夹名；新文件夹名太窄（逐条整理时第一条的名字会被后面同类的书签沿用，
+// 结果 Keep、跑步、HIIT 都进了「健身计划」）。
 // 改 prompt 后用调试页的「命中率评估」和改之前对比（见 prompt-eval skill）。
 export function classifyPrompt(input: ClassifyInput): string {
   return [
@@ -51,6 +53,8 @@ export function classifyPrompt(input: ClassifyInput): string {
     '- If no folder is about this topic, do NOT put it in a loosely related folder.',
     '  Leave folderId empty and suggest a short new folder name for the topic instead.',
     '- Write newFolderName in the same language as the bookmark title (Chinese title -> Chinese name).',
+    '- newFolderName is a broad category that other bookmarks could share, not the subject of this one page',
+    '  (a page about guitar chords -> "Music", not "Guitar chords").',
     '- folderId must be copied from the list below, or be an empty string.',
     'Reply with ONLY a JSON object:',
     '{"topic": "<topic of the bookmark, a few words>", "folderId": "<id from the list, or empty string>", "newFolderName": "<new folder name if folderId is empty, else empty string>", "reason": "<short reason in the same language as the bookmark title>"}',
