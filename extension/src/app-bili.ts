@@ -118,6 +118,9 @@ function errorText(e: unknown): string {
 
 // ---- 引擎（红线 6：只用免费引擎）----
 
+/** 实测本地模型按视频标题归类不准；填了 Key 时 B 站整理会优先用 Key，这句话只在轮到本地模型时出现 */
+const LOCAL_MODEL_NOTE = 'Chrome 本地模型按视频标题归类不够准，建议在设置里填写自己的 API Key。';
+
 let freeOrder: EngineId[] = [];
 
 async function refreshBiliEngine() {
@@ -135,7 +138,8 @@ async function refreshBiliEngine() {
     el.textContent =
       `B 站整理将使用：${ENGINE_LABELS[freeOrder[0]]}` +
       (rest.length ? `；失败时改用 ${rest.join('、')}` : '') +
-      '。不会使用账户积分。';
+      '。不会使用账户积分。' +
+      (freeOrder[0] === 'local' ? LOCAL_MODEL_NOTE : '');
     el.className = 'msg';
   }
   updatePlanButton();
@@ -306,6 +310,7 @@ function renderPlan(result: BiliGenerateResult) {
 
   const noteList = $('bili-notes');
   noteList.textContent = '';
+  if (engineId === 'local') notes.unshift(`${LOCAL_MODEL_NOTE}应用前请逐条看一下预览`);
   for (const n of [...notes, ORDER_NOTE]) noteList.append(li(n));
   if (plan.createFolders.length) noteList.append(li('新建的收藏夹是私密的'));
 

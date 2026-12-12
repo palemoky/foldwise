@@ -7,6 +7,7 @@ import {
   listEngines,
   NoEngineError,
   organizeWith,
+  preferFree,
   planEngines,
 } from '../src/ai/resolve';
 import type { EngineSet } from '../src/ai/resolve';
@@ -283,5 +284,53 @@ describe('organizeWith 参数透传', () => {
     expect(r.engineId).toBe('byok');
     expect(e.local.lastOrganizeOptions).toBe(options);
     expect(e.byok.lastOrganizeOptions).toBe(options);
+  });
+});
+
+describe('prefer：两档免费引擎之间先试哪个', () => {
+  it('不传 prefer：本地 → 自己的 Key（默认顺序不变）', async () => {
+    const e = set(READY, READY, READY);
+    const r = await organizeWith(e, organizeInput);
+    expect(r.engineId).toBe('local');
+    expect(e.byok.calls.organize).toBe(0);
+  });
+
+  it('prefer byok：两档都 ready 时先用自己的 Key，本地模型不被调用', async () => {
+    const e = set(READY, READY, READY);
+    const r = await organizeWith(e, organizeInput, undefined, undefined, ['byok', 'local']);
+    expect(r.engineId).toBe('byok');
+    expect(modelCalls(e.local)).toBe(0);
+    expect(modelCalls(e.cloud)).toBe(0);
+  });
+
+  it('prefer byok：自己的 Key 失败时降级到本地模型，不到积分档', async () => {
+    const e = set(READY, READY, READY, { byok: 'fail' });
+    const r = await organizeWith(e, organizeInput, undefined, undefined, ['byok', 'local']);
+    expect(r.engineId).toBe('local');
+    expect(r.fallbacks.map((f) => f.engineId)).toEqual(['byok']);
+    expect(modelCalls(e.cloud)).toBe(0);
+  });
+
+  it('prefer byok：自己的 Key 没设置好时用本地模型', async () => {
+    const e = set(READY, SETUP, READY);
+    const r = await organizeWith(e, organizeInput, undefined, undefined, ['byok', 'local']);
+    expect(r.engineId).toBe('local');
+  });
+
+  it('prefer 里写了积分档也不会把它排到前面或加进候选', async () => {
+    const e = set(READY, READY, READY);
+    const r = await organizeWith(e, organizeInput, undefined, undefined, ['cloud', 'byok']);
+    expect(r.engineId).toBe('byok');
+    expect(modelCalls(e.cloud)).toBe(0);
+    expect(preferFree(['cloud'], ['byok', 'local'])).toEqual(['cloud']);
+    expect(preferFree(['local', 'byok'], ['cloud', 'byok'])).toEqual(['byok', 'local']);
+  });
+
+  it('设置里锁定本地模型时，prefer 不改变选择', async () => {
+    useSettings({ engine: 'local' });
+    const e = set(READY, READY, READY);
+    const r = await organizeWith(e, organizeInput, undefined, undefined, ['byok', 'local']);
+    expect(r.engineId).toBe('local');
+    expect(modelCalls(e.byok)).toBe(0);
   });
 });

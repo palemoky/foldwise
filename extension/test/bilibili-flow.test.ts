@@ -542,6 +542,27 @@ describe('引擎（红线 6）', () => {
     expect(calls.cloud).toBe(0);
   });
 
+  it('两档免费引擎都可用时先用自己的 Key，本地模型不被调用', async () => {
+    const { deps } = setup(folders());
+    const { engines, calls } = fakeEngines(['local', 'byok', 'cloud'], assignBy(() => undefined));
+    expect(await freeEngineOrder(engines)).toEqual(['byok', 'local']);
+    const r = await generateBiliPlan(deps, productionPolicy, engines, [2]);
+    expect(r.engineId).toBe('byok');
+    expect(calls).toEqual({ local: 0, byok: 1, cloud: 0 });
+  });
+
+  it('只有本地模型可用时用本地模型；设置里锁定本地模型时也只用它', async () => {
+    const { deps } = setup(folders());
+    const only = fakeEngines(['local'], assignBy(() => undefined));
+    expect((await generateBiliPlan(deps, productionPolicy, only.engines, [2])).engineId).toBe('local');
+
+    settings = { engine: 'local' };
+    const both = fakeEngines(['local', 'byok'], assignBy(() => undefined));
+    expect(await freeEngineOrder(both.engines)).toEqual(['local']);
+    expect((await generateBiliPlan(deps, productionPolicy, both.engines, [2])).engineId).toBe('local');
+    expect(both.calls.byok).toBe(0);
+  });
+
   it('没有可整理的视频时不调模型', async () => {
     const { deps } = setup([{ id: 2, title: '学习', items: [] }]);
     const { engines, calls } = fakeEngines(['local']);

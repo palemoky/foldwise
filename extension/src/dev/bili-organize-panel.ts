@@ -11,6 +11,7 @@ import {
   applyPreparedPlan,
   chromeUndoStore,
   devPolicy,
+  BILI_ENGINE_PREFERENCE,
   freeEngineOrder,
   undoLastBiliPlan,
   withoutCloud,
@@ -108,7 +109,7 @@ async function generate(lines: string[], flush: () => void): Promise<void> {
   const input = toOrganizeInput(lib, devPolicy.displayTitle);
   let result: Awaited<ReturnType<typeof organizeWith>>;
   try {
-    result = await organizeWith(withoutCloud(engines), input, { onProgress: (d, t) => status(`模型生成中…（${d}/${t} 批）`) }, free);
+    result = await organizeWith(withoutCloud(engines), input, { onProgress: (d, t) => status(`模型生成中…（${d}/${t} 批）`) }, free, BILI_ENGINE_PREFERENCE);
   } catch (e) {
     for (const f of fallbacksOf(e)) lines.push(`${ENGINE_LABELS[f.engineId]}失败：${f.error}`);
     throw e;

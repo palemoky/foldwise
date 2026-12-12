@@ -1,7 +1,7 @@
 // B 站整理的流程编排：连接 → 列收藏夹 → 生成方案 → 应用 / 撤销。不碰 DOM。
 // B 站客户端、撤销快照的存储、写锁都由调用方注入：正式整理页和调试页各自装配，单测用内存版。
 // 界面、错误信息里不出现 mid、用户名、csrf；mid 只在内存里用来调接口。
-import { organizeWith, planEngines, type EngineSet, type Fallback } from '../ai/resolve';
+import { organizeWith, planEngines, preferFree, type EngineSet, type Fallback } from '../ai/resolve';
 import type { Engine, EngineId } from '../ai/types';
 import {
   intersectScopes,
@@ -169,10 +169,17 @@ export function withoutCloud(engines: EngineSet): EngineSet {
   return { ...engines, cloud };
 }
 
+/**
+ * B 站整理在两档免费引擎之间先用自己的 Key，本地模型只作后备（红线 6 的例外，2026-12-12 用户决定）。
+ * 实测 Chrome 本地模型按视频标题归类明显不准（标题看不出主题时按字面的某个词归类），
+ * 在 prompt 里加规则也没有改善。用户在设置里锁定了某一档时仍然只用那一档
+ */
+export const BILI_ENGINE_PREFERENCE: EngineId[] = ['byok', 'local'];
+
 /** B 站整理这次会按什么顺序尝试哪些免费引擎；空数组表示没有可用的免费引擎 */
 export async function freeEngineOrder(engines: EngineSet): Promise<EngineId[]> {
   const { order } = await planEngines(withoutCloud(engines));
-  return order.filter((id) => id !== 'cloud');
+  return preferFree(order.filter((id) => id !== 'cloud'), BILI_ENGINE_PREFERENCE);
 }
 
 // ---- 步骤 ----
@@ -253,6 +260,7 @@ export async function generateBiliPlan(
     toOrganizeInput(lib, policy.displayTitle),
     { signal, onProgress: options.onProgress },
     free,
+    BILI_ENGINE_PREFERENCE,
   );
   const { plan, dropped } = toBiliPlan(result.value, lib, policy.newFolderTitle);
 

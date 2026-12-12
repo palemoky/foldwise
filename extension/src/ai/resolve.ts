@@ -119,18 +119,31 @@ export function fallbacksOf(err: unknown): Fallback[] {
   return [];
 }
 
+/**
+ * 把候选里的免费引擎按 prefer 的先后重排，其余位置不动。只影响两档免费引擎之间谁先试：
+ * 候选里有哪些引擎仍由 plan() 决定，积分档不会因此进入候选，也不会被排到前面（红线 6）。
+ */
+export function preferFree(order: EngineId[], prefer?: EngineId[]): EngineId[] {
+  if (!prefer) return order;
+  const rank = (id: EngineId) => (prefer.includes(id) ? prefer.indexOf(id) : prefer.length);
+  const free = order.filter((id) => FREE_ENGINES.includes(id)).sort((a, b) => rank(a) - rank(b));
+  let i = 0;
+  return order.map((id) => (FREE_ENGINES.includes(id) ? free[i++] : id));
+}
+
 async function run<T>(
   engines: EngineSet,
   call: (engine: Engine) => Promise<T>,
   signal?: AbortSignal,
   confirmed?: EngineId[],
   exclude?: EngineId[],
+  prefer?: EngineId[],
 ): Promise<RunResult<T>> {
   if (signal?.aborted) throw abortError(signal);
   const planned = await plan(engines);
   const { statuses, locked } = planned;
   // exclude：调用方明确不允许用的引擎（如后台自动推荐默认不允许积分档），直接从候选里去掉
-  const order = exclude ? planned.order.filter((id) => !exclude.includes(id)) : planned.order;
+  const order = preferFree(exclude ? planned.order.filter((id) => !exclude.includes(id)) : planned.order, prefer);
   if (order.length === 0) throw new NoEngineError(statuses, locked);
   // 界面让用户确认过「将使用哪些引擎」之后，状态可能又变了（例如本地模型变得不可用、轮到积分档）。
   // 实际要用的引擎超出确认范围时拒绝运行，让界面重新展示并确认
@@ -187,7 +200,9 @@ export function organizeWith(
   options?: OrganizeOptions,
   /** 用户在界面上确认过的引擎（planEngines 返回的 order）。实际要用的超出这个范围就抛 EngineChangedError */
   confirmed?: EngineId[],
+  /** 两档免费引擎之间先试哪个；不传就是默认的 本地 → 自己的 Key。见 preferFree */
+  prefer?: EngineId[],
 ): Promise<RunResult<OrganizePlan>> {
   // 降级粒度是整次调用：换引擎时从头整理，不拼接两个引擎的半截结果
-  return run(engines, (engine) => engine.organize(input, options), options?.signal, confirmed);
+  return run(engines, (engine) => engine.organize(input, options), options?.signal, confirmed, undefined, prefer);
 }
