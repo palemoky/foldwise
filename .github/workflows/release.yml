@@ -1,0 +1,42 @@
+name: Release
+
+# 推 v 开头的 tag 时打包插件，建一个草稿 Release。
+# 只打包，不上传商店，也不部署 worker/。
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # 发版不用缓存，依赖全部按 lockfile 重新下载
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: 检查正式构建和版本号
+        run: node scripts/check-release.mjs --tag "$GITHUB_REF_NAME"
+      # 商店要求 manifest.json 在 zip 的根目录
+      - name: 打包
+        working-directory: extension/dist-release
+        run: zip -r "$RUNNER_TEMP/smart-bookmarks-$GITHUB_REF_NAME.zip" .
+      - name: 建草稿 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          "$RUNNER_TEMP/smart-bookmarks-$GITHUB_REF_NAME.zip"
+          --draft --verify-tag --generate-notes --title "$GITHUB_REF_NAME"

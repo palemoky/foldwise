@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一个分支或 PR 推了新提交，就取消还在跑的旧任务
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: 检查正式构建
+        run: node scripts/check-release.mjs
+      - name: 上传插件，供下载试装
+        uses: actions/upload-artifact@v7
+        with:
+          name: smart-bookmarks-${{ github.sha }}
+          path: extension/dist-release
+          if-no-files-found: error
+          retention-days: 7
