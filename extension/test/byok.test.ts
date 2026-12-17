@@ -69,25 +69,46 @@ describe('chat 请求', () => {
     expect(JSON.parse(fetchMock.mock.calls[2][1].body).thinking).toBeUndefined();
   });
 
-  it('仍然 400 时再去掉 response_format 重试', async () => {
-    fetchMock
-      .mockResolvedValueOnce(reply('bad', 400))
-      .mockResolvedValueOnce(reply('bad', 400))
-      .mockResolvedValueOnce(reply(okBody('{"folderId":"1"}')));
-    const s = await createByokEngine().classify(input);
-    expect(s.folderId).toBe('1');
+  const bodyOf = (call: number) => JSON.parse(fetchMock.mock.calls[call][1].body);
+  /** 模拟一个不认识某些参数的服务 */
+  const rejects = (params: string[], text: string) =>
+    fetchMock.mockImplementation(async (_url: string, init: { body: string }) =>
+      params.some((p) => p in JSON.parse(init.body)) ? reply(text, 400) : reply(okBody('{"folderId":"1"}')),
+    );
+
+  it('只不支持 response_format：不误记成不认识 thinking', async () => {
+    rejects(['response_format'], 'bad');
+    await createByokEngine().classify(input);
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    const third = JSON.parse(fetchMock.mock.calls[2][1].body);
-    expect(third.thinking).toBeUndefined();
-    expect(third.response_format).toBeUndefined();
+    await createByokEngine().classify(input);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(bodyOf(3).thinking).toEqual({ type: 'disabled' });
+    expect(bodyOf(3).response_format).toBeUndefined();
+  });
+
+  it('报错点名了参数时先去掉它', async () => {
+    rejects(['response_format'], "unsupported parameter: 'response_format'");
+    await createByokEngine().classify(input);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(bodyOf(1).thinking).toEqual({ type: 'disabled' });
+  });
+
+  it('两个参数都不支持：最后一起去掉，并记住', async () => {
+    rejects(['thinking', 'response_format'], 'bad');
+    await createByokEngine().classify(input);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    await createByokEngine().classify(input);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(bodyOf(4).thinking).toBeUndefined();
+    expect(bodyOf(4).response_format).toBeUndefined();
   });
 
   it('一直 400 时报错，不记住任何参数', async () => {
     fetchMock.mockImplementation(async () => reply('bad', 400));
+    await expect(createByokEngine().classify(input)).rejects.toThrow('请求失败（400）：bad');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
     await expect(createByokEngine().classify(input)).rejects.toBeInstanceOf(EngineError);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    await expect(createByokEngine().classify(input)).rejects.toBeInstanceOf(EngineError);
-    expect(JSON.parse(fetchMock.mock.calls[3][1].body).thinking).toEqual({ type: 'disabled' });
+    expect(bodyOf(4).thinking).toEqual({ type: 'disabled' });
   });
 
   it('空 content 抛错', async () => {
@@ -123,6 +144,7 @@ describe('错误文案', () => {
   const cases: [number, string][] = [
     [401, 'API Key 无效或没有权限'],
     [403, 'API Key 无效或没有权限'],
+    [402, '账户余额不足，请到服务商那里充值'],
     [404, '接口地址或模型名不对'],
     [429, '请求太频繁或额度用完'],
   ];

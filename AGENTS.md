@@ -9,6 +9,9 @@
 - `shared/`：类型、prompt、方案校验（不依赖浏览器 API，便于单测）
 - `fixtures/`：测试用书签数据
 - `scripts/`：开发脚本
+- `.github/workflows/`：都只检查和打包，不部署、不上传商店
+  - `ci.yml`：推 `main` 或提 PR 时跑类型检查、单元测试、正式构建，再用 `scripts/check-release.mjs` 检查构建产物
+  - `release.yml`：推 `v*` tag 时打包插件并建草稿 Release，tag 要和 `extension/public/manifest.json` 的版本一致
 
 ## 命令
 

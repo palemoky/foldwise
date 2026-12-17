@@ -2,7 +2,8 @@ import type { BookmarkMeta, FolderNode, OrganizePlan } from '@sb/shared';
 import { createEngines } from './ai/engines';
 import { fallbacksOf, NoEngineError, organizeWith, planEngines } from './ai/resolve';
 import { ENGINE_LABELS, type EngineId } from './ai/types';
-import { applyPlan, collectAll, countBookmarks, undoPlan, type UndoSnapshot } from './bookmarks';
+import { countBookmarks } from './bookmarks';
+import { applyOrganize, BusyError, loadOrganizeUndo, ORGANIZE_UNDO_KEY, readForOrganize, StalePlanError, undoOrganize } from './write-flow';
 
 // 整理流程放在独立标签页而不是 popup：popup 一失焦就销毁，分批跑模型的几分钟里必然中断
 
@@ -67,7 +68,8 @@ let running = false;
 /** 来源切换（app-bili.ts）据此判断书签这边是否有操作在进行 */
 export const isBookmarkRunning = () => running;
 let abortController: AbortController | null = null;
-let currentPlan: { jobId: string; plan: OrganizePlan } | null = null;
+/** baseJobId：开始生成时的撤销快照是哪一次整理的，应用时用来发现方案已经过时 */
+let currentPlan: { jobId: string; plan: OrganizePlan; baseJobId: string | undefined } | null = null;
 let folderPathCache = new Map<string, string>();
 
 async function refreshStats() {
@@ -83,9 +85,10 @@ $('organize-btn').addEventListener('click', async () => {
   show('start', false);
   let bookmarks: BookmarkMeta[];
   let folderTree: FolderNode[];
+  let baseJobId: string | undefined;
   try {
-    const all = await collectAll();
-    ({ bookmarks, folderTree } = all);
+    const all = await readForOrganize();
+    ({ bookmarks, folderTree, baseJobId } = all);
     folderPathCache = all.folderPaths;
     if (bookmarks.length === 0) throw new Error('没有可整理的书签');
   } catch (err) {
@@ -105,7 +108,7 @@ $('organize-btn').addEventListener('click', async () => {
       { bookmarks, folderTree },
       { signal: controller.signal, onProgress: setProgress },
     );
-    currentPlan = { jobId: `${LOCAL_JOB_PREFIX}${crypto.randomUUID()}`, plan };
+    currentPlan = { jobId: `${LOCAL_JOB_PREFIX}${crypto.randomUUID()}`, plan, baseJobId };
     renderPlan(plan, bookmarks, engineId);
 
     const notes: string[] = [];
@@ -190,18 +193,27 @@ $('apply-btn').addEventListener('click', async () => {
   setMsg('正在移动书签，请不要关闭这个页面…');
   // 一个方案只允许应用一次：无论成功失败都先清掉。
   // 否则失败后再点一次，applyPlan 开头的空快照会覆盖第一次的撤销记录，已做的移动就撤不回去了
-  const { jobId, plan } = currentPlan;
+  const attempt = currentPlan;
+  const { jobId, plan, baseJobId } = attempt;
   currentPlan = null;
   try {
-    const { skipped } = await applyPlan(jobId, plan, (s) => chrome.storage.local.set({ undoSnapshot: s }));
+    const { skipped } = await applyOrganize(jobId, plan, baseJobId);
     const skippedNote = skipped.length > 0 ? `，有 ${skipped.length} 项无法执行已跳过` : '';
     setMsg(`整理完成 ✅${skippedNote}。不满意可以撤销`);
   } catch (err) {
-    // 只有存下来的快照属于这一次整理时才说「可撤销」，避免用户撤掉的其实是上一次整理
-    const { undoSnapshot } = (await chrome.storage.local.get('undoSnapshot')) as { undoSnapshot?: UndoSnapshot };
     const reason = err instanceof Error ? err.message : String(err);
+    if (err instanceof BusyError) {
+      // 没拿到锁，一个字都没写：留着预览，等另一个页面完成后可以再点
+      currentPlan = attempt;
+      running = false;
+      $<HTMLButtonElement>('apply-btn').disabled = false;
+      $<HTMLButtonElement>('cancel-btn').disabled = false;
+      return setMsg(reason, true);
+    }
+    // 只有存下来的快照属于这一次整理时才说「可撤销」，避免用户撤掉的其实是上一次整理
+    const partial = (await loadOrganizeUndo())?.jobId === jobId;
     setMsg(
-      undoSnapshot?.jobId === jobId
+      err instanceof StalePlanError ? reason : partial
         ? `整理中断：${reason}。已完成的部分可以点「撤销」恢复；要重试请重新生成方案`
         : `整理没有开始：${reason}。书签没有被改动`,
       true,
@@ -224,22 +236,22 @@ $('cancel-btn').addEventListener('click', () => {
 });
 
 async function refreshUndo() {
-  const { undoSnapshot } = await chrome.storage.local.get('undoSnapshot');
-  show('undo-btn', !!undoSnapshot);
+  show('undo-btn', !!(await loadOrganizeUndo()));
 }
+// 在另一个整理页应用或撤销之后，这里的撤销按钮跟着变
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && ORGANIZE_UNDO_KEY in changes && !running) void refreshUndo();
+});
 
 $('undo-btn').addEventListener('click', async () => {
-  const { undoSnapshot } = (await chrome.storage.local.get('undoSnapshot')) as { undoSnapshot?: UndoSnapshot };
-  if (!undoSnapshot) return refreshUndo();
   if (running) return;
   running = true;
   const btn = $<HTMLButtonElement>('undo-btn');
   btn.disabled = true;
   $<HTMLButtonElement>('organize-btn').disabled = true;
   try {
-    await undoPlan(undoSnapshot);
-    await chrome.storage.local.remove('undoSnapshot');
-    setMsg('已恢复到整理前的状态');
+    const undone = await undoOrganize();
+    setMsg(undone ? '已恢复到整理前的状态' : '没有可撤销的整理，可能已经在另一个页面撤销过了');
   } catch (err) {
     setMsg(`撤销失败：${err instanceof Error ? err.message : String(err)}`, true);
   } finally {

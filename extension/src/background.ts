@@ -1,25 +1,15 @@
-import type { Suggestion } from '@sb/shared';
 import { createEngines } from './ai/engines';
 import { classifyWith, NoEngineError } from './ai/resolve';
-import type { EngineId } from './ai/types';
-import { adoptSuggestion, extractFolderTree } from './bookmarks';
+import { extractFolderTree } from './bookmarks';
 import { probe, runCases } from './dev/spike-core';
-
-export interface PendingSuggestion {
-  bookmarkId: string;
-  bookmarkTitle: string;
-  suggestion: Suggestion;
-  /** 这条建议是哪个引擎给的，界面上要标明 */
-  engineId: EngineId;
-  /** 目标的可读描述，popup 直接显示 */
-  target: string;
-}
+import { ADOPTED_NOTICE, adoptPending, BusyError, savePending, SUGGEST_NOTICE, undoAdopt } from './write-flow';
 
 const engines = createEngines();
 
 // 收藏时实时推荐分类：通知形式展示，「采纳」按钮一键移动。
 // 和整理页用同一套引擎选择（自己的 Key → 本地模型）；没有可用引擎时不推荐
 // 导入书签时 onCreated 会被连续触发几百次，不能每条都去调模型。
+// Chrome 同步写入书签时也会先触发 onImportBegan（Chromium 的 ScopedRemoteUpdateBookmarks），所以一并跳过。
 // 标记存在 session storage 里：service worker 可能在导入过程中被回收重启
 const IMPORTING_KEY = 'importing';
 chrome.bookmarks.onImportBegan.addListener(() => void chrome.storage.session.set({ [IMPORTING_KEY]: true }));
@@ -44,10 +34,9 @@ chrome.bookmarks.onCreated.addListener(async (id, bookmark) => {
       ? `新文件夹「${suggestion.newFolderName}」`
       : `「${await folderPath(suggestion.folderId!)}」`;
 
-    const pending: PendingSuggestion = { bookmarkId: id, bookmarkTitle: bookmark.title, suggestion, engineId, target };
-    await chrome.storage.session.set({ [`pending:${id}`]: pending, lastSuggestion: pending });
+    await savePending({ bookmarkId: id, bookmarkTitle: bookmark.title, suggestion, engineId, target });
 
-    chrome.notifications.create(`suggest:${id}`, {
+    chrome.notifications.create(`${SUGGEST_NOTICE}${id}`, {
       type: 'basic',
       iconUrl: 'icon128.png',
       title: 'Smart Bookmarks 分类建议',
@@ -62,27 +51,35 @@ chrome.bookmarks.onCreated.addListener(async (id, bookmark) => {
 });
 
 chrome.notifications.onButtonClicked.addListener(async (notificationId) => {
-  if (!notificationId.startsWith('suggest:')) return;
-  const bookmarkId = notificationId.slice('suggest:'.length);
-  const { [`pending:${bookmarkId}`]: pending } = (await chrome.storage.session.get(`pending:${bookmarkId}`)) as {
-    [key: string]: PendingSuggestion | undefined;
-  };
-  if (!pending) return;
+  if (notificationId.startsWith(SUGGEST_NOTICE)) await onAdoptClicked(notificationId.slice(SUGGEST_NOTICE.length));
+  else if (notificationId.startsWith(ADOPTED_NOTICE)) await onUndoClicked(notificationId.slice(ADOPTED_NOTICE.length));
+});
 
-  chrome.notifications.clear(notificationId);
+function notify(id: string, message: string, buttons?: { title: string }[]) {
+  chrome.notifications.create(id, { type: 'basic', iconUrl: 'icon128.png', title: 'Smart Bookmarks', message, buttons });
+}
+const reasonOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+async function onAdoptClicked(bookmarkId: string) {
   try {
-    await adoptSuggestion(bookmarkId, pending.suggestion);
-    await chrome.storage.session.remove([`pending:${bookmarkId}`, 'lastSuggestion']);
+    const { bookmarkTitle, target, moved } = await adoptPending(bookmarkId);
+    if (moved) notify(`${ADOPTED_NOTICE}${bookmarkId}`, `已把「${bookmarkTitle}」移到 ${target}`, [{ title: '撤销' }]);
+    else notify(`${ADOPTED_NOTICE}${bookmarkId}`, `「${bookmarkTitle}」已经在 ${target} 里了`);
   } catch (err) {
     // 目标文件夹或书签在这期间被删了等情况：要让用户知道没有移动成功
-    chrome.notifications.create(`suggest-failed:${bookmarkId}`, {
-      type: 'basic',
-      iconUrl: 'icon128.png',
-      title: 'Smart Bookmarks',
-      message: `没能移动「${pending.bookmarkTitle}」：${err instanceof Error ? err.message : String(err)}`,
-    });
+    const hint = err instanceof BusyError ? '。如果这条建议还没被采纳，可以点插件图标再采纳' : '';
+    notify(`suggest-failed:${bookmarkId}`, `没能移动书签：${reasonOf(err)}${hint}`);
   }
-});
+}
+
+async function onUndoClicked(bookmarkId: string) {
+  try {
+    await undoAdopt(bookmarkId);
+    notify(`undone:${bookmarkId}`, '已撤销，书签回到了原来的位置');
+  } catch (err) {
+    notify(`undone:${bookmarkId}`, `没能撤销：${reasonOf(err)}`);
+  }
+}
 
 async function folderPath(folderId: string): Promise<string> {
   const parts: string[] = [];

@@ -13,6 +13,13 @@ describe('BYOK 预设', () => {
     }
   });
 
+  it('需要 Key 的服务商都有 https 的申请页面', () => {
+    for (const p of BYOK_PRESETS) {
+      if (p.baseUrl.startsWith('http://localhost')) expect(p.keyUrl).toBeUndefined();
+      else expect(new URL(p.keyUrl!).protocol, p.name).toBe('https:');
+    }
+  });
+
   it('findPreset 忽略空白和结尾斜杠', () => {
     expect(findPreset(' https://api.deepseek.com/ ')?.name).toBe('DeepSeek');
     expect(findPreset('https://example.com/v1')).toBeUndefined();

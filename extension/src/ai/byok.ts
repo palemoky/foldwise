@@ -40,6 +40,7 @@ function headers(apiKey: string): Record<string, string> {
 async function httpError(res: Response, apiKey: string): Promise<EngineError> {
   const status = res.status;
   if (status === 401 || status === 403) return new EngineError('API Key 无效或没有权限', 'byok', status);
+  if (status === 402) return new EngineError('账户余额不足，请到服务商那里充值', 'byok', status);
   if (status === 404) return new EngineError('接口地址或模型名不对', 'byok', status);
   if (status === 429) return new EngineError('请求太频繁或额度用完', 'byok', status);
   // 有些网关会在报错里回显请求头或 key（如 "Incorrect API key: sk-..."），拼进文案前先抹掉
@@ -75,6 +76,8 @@ interface Quirks {
   noJsonMode?: boolean;
 }
 const quirks = new Map<string, Quirks>();
+/** 服务可能不认识的可选参数，按去掉的先后排列 */
+const OPTIONAL_PARAMS = ['thinking', 'response_format'];
 
 /** 仅供测试：清掉记住的参数兼容情况 */
 export function resetByokQuirks(): void {
@@ -102,12 +105,23 @@ async function send(
   if (!known.noThinkingParam) body.thinking = { type: 'disabled' };
 
   let res = await post(config, body, signal);
-  // 400 时按顺序去掉可选参数重发：先 thinking，再 response_format
-  for (const param of ['thinking', 'response_format']) {
-    if (res.status !== 400) break;
-    if (!(param in body)) continue;
-    delete body[param];
-    res = await post(config, body, signal);
+  if (res.status === 400) {
+    const present = OPTIONAL_PARAMS.filter((p) => p in body);
+    // 报错里只点名了一个参数时先去掉它。两个都出现多半是服务回显了整个请求体，不能当线索
+    const text = await res.clone().text().catch(() => '');
+    const named = present.filter((p) => text.includes(p));
+    const singles = named.length === 1 ? [...named, ...present.filter((p) => p !== named[0])] : present;
+    // 每次只去掉一个，都不行再一起去掉：否则会把其实支持的参数误记成不支持
+    const attempts: string[][] = singles.map((p) => [p]);
+    if (present.length > 1) attempts.push(present);
+    for (const drop of attempts) {
+      const trial = { ...body };
+      for (const p of drop) delete trial[p];
+      res = await post(config, trial, signal);
+      if (res.status === 400) continue;
+      for (const p of drop) delete body[p];
+      break;
+    }
   }
   if (!res.ok) throw await httpError(res, config.apiKey);
   quirks.set(key, { noThinkingParam: !('thinking' in body), noJsonMode: !('response_format' in body) });

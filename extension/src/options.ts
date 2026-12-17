@@ -35,6 +35,43 @@ for (const p of BYOK_PRESETS) {
 /** 接口地址被手动改过后，下拉框跟着显示对应的服务商或「自定义」 */
 function syncPreset() {
   preset.value = findPreset(baseUrl.value)?.baseUrl ?? '';
+  renderGuide();
+}
+
+/** 申请 Key 的步骤，跟着所选服务商变 */
+function renderGuide() {
+  const chosen = findPreset(baseUrl.value);
+  const steps: (string | Node)[][] = [];
+  let intro: string;
+  if (!chosen) {
+    intro = baseUrl.value.trim()
+      ? '自定义地址：填服务商提供的 OpenAI 兼容接口地址、Key 和模型名。'
+      : '还没有 API Key？API Key 是 AI 服务商发给你的一串密码，插件用它调用模型。先在上面选一家服务商，这里会显示申请步骤。不知道选哪家可以用 DeepSeek，我们测试过它的整理效果。';
+  } else if (chosen.keyUrl) {
+    intro = `怎么拿到 ${chosen.name} 的 Key：`;
+    const link = document.createElement('a');
+    link.href = chosen.keyUrl;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    link.textContent = `${chosen.name} 的 API Key 页面`;
+    steps.push(
+      ['打开 ', link, '，注册或登录。'],
+      ['新建一个 API Key 并马上复制：多数服务商只完整显示这一次。'],
+      ['粘贴到下面的「API Key」。', chosen.defaultModel ? '模型名已经填好。' : '再点「获取模型列表」选一个模型。'],
+      ['点「测试连接」，浏览器询问是否允许访问该网站时选允许。显示连接成功后点「保存」。如果提示余额不足，要先到服务商那里充值。'],
+    );
+  } else {
+    intro = chosen.name;
+  }
+  $('guide-intro').textContent = intro;
+  $('guide-note').textContent = chosen?.keyNote ?? '';
+  $('guide-steps').replaceChildren(
+    ...steps.map((parts) => {
+      const li = document.createElement('li');
+      li.append(...parts);
+      return li;
+    }),
+  );
 }
 
 /**
@@ -110,6 +147,7 @@ preset.addEventListener('change', () => {
   apiKey.value = next.apiKey;
   model.value = next.model;
   keyOwner = chosen.baseUrl;
+  renderGuide();
   say('');
   // 上一家的模型列表对这一家没有意义
   $<HTMLDataListElement>('model-list').replaceChildren();

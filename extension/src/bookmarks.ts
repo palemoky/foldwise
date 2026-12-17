@@ -65,12 +65,25 @@ export async function collectAll(): Promise<{
 /** 采纳单条建议时的撤销快照存在这个键下，和一键整理的 undoSnapshot 分开，互不覆盖 */
 export const ADOPT_UNDO_KEY = 'adoptUndo';
 
+/** 采纳单条建议的撤销记录：快照加上给用户看的说明 */
+export interface AdoptUndo extends UndoSnapshot {
+  bookmarkTitle: string;
+  target: string;
+  /** 采纳时移进的文件夹。书签已经不在这里，说明之后又被挪过，不能再撤销 */
+  toFolderId?: string;
+}
+
 /**
  * 采纳单条分类建议：必要时先建文件夹，再移动书签。
  * 走和一键整理同一条写路径（applyPlan）：目标会被校验，撤销快照在移动前落盘。
  * 没能移动时抛错（并清掉刚建的空文件夹），调用方负责把原因告诉用户。
+ * 书签已经在目标文件夹里时什么都不写，返回的快照里 moves 为空。
  */
-export async function adoptSuggestion(bookmarkId: string, suggestion: Suggestion): Promise<UndoSnapshot> {
+export async function adoptSuggestion(
+  bookmarkId: string,
+  suggestion: Suggestion,
+  label: Pick<AdoptUndo, 'bookmarkTitle' | 'target'>,
+): Promise<AdoptUndo> {
   const plan: OrganizePlan = { createFolders: [], moves: [] };
   if (suggestion.folderId) {
     plan.moves.push({ bookmarkId, toFolderId: suggestion.folderId });
@@ -86,18 +99,40 @@ export async function adoptSuggestion(bookmarkId: string, suggestion: Suggestion
     throw new Error('建议里没有目标文件夹');
   }
 
-  // applyPlan 一开始就会覆盖这个键。这次采纳失败时要把上一次成功采纳的撤销记录放回去
+  // applyPlan 一开始就会覆盖这个键。这次没有移动成功时，要把上一次成功采纳的撤销记录放回去
   const { [ADOPT_UNDO_KEY]: previous } = await chrome.storage.local.get(ADOPT_UNDO_KEY);
-  const { snapshot, skipped } = await applyPlan(`adopt:${bookmarkId}`, plan, (s) =>
-    chrome.storage.local.set({ [ADOPT_UNDO_KEY]: s }),
-  );
+  const restorePrevious = () =>
+    previous ? chrome.storage.local.set({ [ADOPT_UNDO_KEY]: previous }) : chrome.storage.local.remove(ADOPT_UNDO_KEY);
+
+  const withLabel = (s: UndoSnapshot): AdoptUndo => ({
+    ...s,
+    ...label,
+    toFolderId: suggestion.folderId ?? s.createdFolderIds[0],
+  });
+
+  let saved: UndoSnapshot | undefined;
+  let result: ApplyResult;
+  try {
+    result = await applyPlan(`adopt:${bookmarkId}`, plan, async (s) => {
+      await chrome.storage.local.set({ [ADOPT_UNDO_KEY]: withLabel(s) });
+      saved = s;
+    });
+  } catch (err) {
+    // 快照存不下来（比如存储配额满）：按最后存下的快照清掉已经建的空文件夹
+    if (saved) {
+      await undoPlan(saved);
+      await restorePrevious().catch(() => {});
+    }
+    throw err;
+  }
+  const { snapshot, skipped } = result;
   if (skipped.length > 0) {
     await undoPlan(snapshot);
-    if (previous) await chrome.storage.local.set({ [ADOPT_UNDO_KEY]: previous });
-    else await chrome.storage.local.remove(ADOPT_UNDO_KEY);
+    await restorePrevious();
     throw new Error(skipped[0].reason);
   }
-  return snapshot;
+  if (snapshot.moves.length === 0) await restorePrevious();
+  return withLabel(snapshot);
 }
 
 // ---- 整理方案的应用与撤销 ----
@@ -108,7 +143,7 @@ export interface UndoSnapshot {
   createdFolderIds: string[];
 }
 
-/** 持久化回调，由调用方实现（popup 里是写 chrome.storage.local 的 undoSnapshot 键） */
+/** 持久化回调，由调用方实现（写进 chrome.storage.local，见 write-flow.ts） */
 export type PersistSnapshot = (snapshot: UndoSnapshot) => Promise<void>;
 
 export interface ApplyResult {
@@ -182,7 +217,13 @@ export async function applyPlan(jobId: string, plan: OrganizePlan, persist: Pers
     }
     tempIdMap.set(f.tempId, created.id);
     snapshot.createdFolderIds.push(created.id);
-    await save();
+    try {
+      await save();
+    } catch (err) {
+      // 这个文件夹没能记进快照，之后撤销不掉：趁它还是空的先删掉。remove 不会删非空文件夹
+      await chrome.bookmarks.remove(created.id).catch(() => {});
+      throw err;
+    }
   }
 
   for (const m of plan.moves) {

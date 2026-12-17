@@ -1,6 +1,7 @@
 // B 站整理的「会话」：保证有一个能执行脚本的 bilibili.com 标签页，并保证同一时间只有一个页面在写。
 // 不读、不记录任何 cookie、mid、用户名。
 import { BILI_ORIGINS, findBiliTab } from './transport';
+import { tryLock } from '../lock';
 
 /** B 站整理的撤销快照在 chrome.storage.local 里的键（和 dev/bili-organize-panel.ts 里现在用的 'biliUndo' 是同一个） */
 export const BILI_UNDO_KEY = 'biliUndo';
@@ -122,8 +123,5 @@ export async function openBiliSession(deps: { timeoutMs?: number } = {}): Promis
  * 拿不到锁时不排队，直接返回 { busy: true }。
  */
 export async function withBiliLock<T>(task: () => Promise<T>): Promise<{ busy: true } | { busy: false; value: T }> {
-  return navigator.locks.request(LOCK_NAME, { mode: 'exclusive', ifAvailable: true }, async (lock) => {
-    if (!lock) return { busy: true as const };
-    return { busy: false as const, value: await task() };
-  });
+  return tryLock(LOCK_NAME, task);
 }

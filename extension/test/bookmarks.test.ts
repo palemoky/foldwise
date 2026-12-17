@@ -169,6 +169,20 @@ describe('applyPlan + undoPlan', () => {
     expect(h.bookmarkWrites()).toHaveLength(1);
   });
 
+  it('6b. removes the folder it just created when the snapshot cannot be saved', async () => {
+    const ids = seedOrdered();
+    const before = h.dump();
+    let calls = 0;
+    const persist = async () => {
+      calls += 1;
+      if (calls === 2) throw new Error('storage full');
+    };
+    await expect(
+      applyPlan('job6b', plan([[ids.a1, 'tmp1']], [{ tempId: 'tmp1', title: 'New', parentId: '1' }]), persist),
+    ).rejects.toThrow('storage full');
+    expect(h.dump()).toEqual(before);
+  });
+
   it('7. skips invalid items without throwing and applies the rest', async () => {
     const ids = seedOrdered();
     const before = h.dump();

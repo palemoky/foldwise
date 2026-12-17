@@ -36,6 +36,9 @@
       .msg.err { color: #d33; }
       .msg.ok { color: #1a8f4a; }
       .note { background: #f0f4ff; border-radius: 8px; padding: 10px; font-size: 13px; margin-bottom: 12px; line-height: 1.6; }
+      .note ol { margin: 4px 0; padding-left: 20px; }
+      .note ol:empty, .note div:empty { display: none; }
+      .note a { color: #4a6cf7; }
       .actions { display: flex; gap: 8px; margin-top: 12px; }
       @media (prefers-color-scheme: dark) {
         body { background: #1e1e1e; color: #ddd; }
@@ -45,6 +48,7 @@
         }
         button.secondary { background: #3a3a3a; color: #ddd; }
         .note { background: #2a3350; }
+        .note a { color: #9db2ff; }
         .msg.err { color: #ff7b7b; }
         .msg.ok { color: #5fd38d; }
       }
@@ -67,7 +71,7 @@
     <section>
       <h2>自己的 API Key</h2>
       <div class="note">
-        Key 只保存在这台电脑的浏览器里，请求由插件直接发给该服务商，不经过其他服务器。发送的内容只有书签标题、网址和文件夹名。
+        Key 只保存在这台电脑的浏览器里，请求由插件直接发给该服务商，不经过其他服务器。费用由服务商按用量向你收取，和本插件无关。发送的内容只有书签标题、网址和文件夹名。
       </div>
       <label class="field">
         <span>服务商</span>
@@ -76,6 +80,11 @@
           <!-- 其余选项由 options.ts 按 src/ai/presets.ts 生成 -->
         </select>
       </label>
+      <div class="note" id="key-guide">
+        <div id="guide-intro"></div>
+        <ol id="guide-steps"></ol>
+        <div id="guide-note"></div>
+      </div>
       <label class="field">
         <span>接口地址（baseUrl，选了服务商会自动填，可以改）</span>
         <input type="url" id="base-url" placeholder="https://api.example.com/v1" autocomplete="off" />
