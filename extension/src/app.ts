@@ -109,10 +109,11 @@ $('organize-btn').addEventListener('click', async () => {
       { signal: controller.signal, onProgress: setProgress },
     );
     currentPlan = { jobId: `${LOCAL_JOB_PREFIX}${crypto.randomUUID()}`, plan, baseJobId };
-    renderPlan(plan, bookmarks, engineId);
-
     const notes: string[] = [];
     for (const f of fallbacks) notes.push(`${ENGINE_LABELS[f.engineId]}失败（${f.error}），已改用${ENGINE_LABELS[engineId]}`);
+    if (!renderPlan(plan, bookmarks, engineId)) {
+      notes.push(`${ENGINE_LABELS[engineId]}认为收藏夹已经很整齐，没有需要移动的书签 🎉`);
+    }
     setMsg(notes.join('；'));
   } catch (err) {
     show('start', true);
@@ -141,7 +142,8 @@ function setProgress(done: number, total: number) {
 
 // ---- 预览 ----
 
-function renderPlan(plan: OrganizePlan, bookmarks: BookmarkMeta[], engineId: EngineId) {
+/** 显示预览。没有要移动的书签时不显示，返回 false，由调用方告诉用户 */
+function renderPlan(plan: OrganizePlan, bookmarks: BookmarkMeta[], engineId: EngineId): boolean {
   const byId = new Map(bookmarks.map((b) => [b.id, b]));
   const tempTitles = new Map(plan.createFolders.map((f) => [f.tempId, f]));
   const list = $('plan-list');
@@ -150,8 +152,7 @@ function renderPlan(plan: OrganizePlan, bookmarks: BookmarkMeta[], engineId: Eng
   if (plan.moves.length === 0) {
     currentPlan = null;
     show('start', true);
-    setMsg(`AI（${ENGINE_LABELS[engineId]}）认为你的收藏夹已经很整齐，没有需要移动的书签 🎉`);
-    return;
+    return false;
   }
 
   $('plan-summary').textContent =
@@ -180,6 +181,7 @@ function renderPlan(plan: OrganizePlan, bookmarks: BookmarkMeta[], engineId: Eng
   }
   $<HTMLButtonElement>('apply-btn').disabled = false;
   show('preview', true);
+  return true;
 }
 
 // ---- 应用 / 放弃 / 撤销 ----
