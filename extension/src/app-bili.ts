@@ -17,6 +17,7 @@ import {
   type BiliConnection,
   type BiliFlowDeps,
   type BiliGenerateResult,
+  type FolderRole,
   type PreparedBiliPlan,
 } from './bilibili/flow';
 import { openBiliSession, requestBiliAccess, withBiliLock, type BiliSession } from './bilibili/session';
@@ -173,8 +174,6 @@ async function runBili(task: () => Promise<void>) {
 
 // ---- 1. 连接、列收藏夹 ----
 
-type FolderRole = 'none' | 'pile' | 'category';
-
 function folderRoles(): { id: number; role: FolderRole }[] {
   return Array.from(document.querySelectorAll<HTMLSelectElement>('#bili-folder-list select')).map((s) => ({
     id: Number(s.dataset.folderId),
@@ -197,7 +196,7 @@ function renderFolders(folders: BiliFolder[]) {
   for (const f of folders) {
     const row = document.createElement('label');
     row.className = 'folder';
-    // 每个收藏夹要用户说清楚怎么对待，默认不参与。名字不能当分类的（默认收藏夹）只能选「打散」
+    // 每个收藏夹要用户说清楚怎么对待，正式构建默认不参与。名字不能当分类的（默认收藏夹）只能选「打散」
     const box = document.createElement('select');
     box.dataset.folderId = String(f.id);
     const roles: [FolderRole, string][] = [
@@ -211,6 +210,7 @@ function renderFolders(folders: BiliFolder[]) {
       option.textContent = label;
       box.append(option);
     }
+    box.value = policy.defaultRole;
     box.addEventListener('change', updatePlanButton);
     const name = document.createElement('span');
     name.textContent = f.isDefault ? `${f.title}（默认收藏夹）` : f.title;
@@ -236,7 +236,7 @@ button('bili-connect-btn').addEventListener('click', () => {
     setMsg('正在读取收藏夹…');
     const folders = await listSelectableFolders(deps, policy);
     renderFolders(folders);
-    setMsg(folders.length ? `读到 ${folders.length} 个收藏夹，给要整理的选一种处理方式` : '没有可以整理的收藏夹');
+    setMsg(folders.length ? `读到 ${folders.length} 个收藏夹，${policy.defaultRole === 'pile' ? '已全部设为「打散重新归类」，可以改' : '给要整理的选一种处理方式'}` : '没有可以整理的收藏夹');
   });
 });
 

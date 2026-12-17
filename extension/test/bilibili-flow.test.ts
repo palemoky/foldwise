@@ -11,6 +11,7 @@ import {
   devPolicy,
   generateBiliPlan,
   listSelectableFolders,
+  policyForMode,
   productionPolicy,
   undoLastBiliPlan,
   type BiliFlowDeps,
@@ -462,6 +463,11 @@ describe('调试策略', () => {
   it('只列出带 [test] 的收藏夹', async () => {
     const { deps } = setup(folders());
     expect((await listSelectableFolders(deps, devPolicy)).map((f) => f.id)).toEqual([11, 12]);
+  });
+
+  it('只有调试构建默认选「打散」，正式构建默认不参与', () => {
+    expect(policyForMode('development').defaultRole).toBe('pile');
+    expect(policyForMode('production').defaultRole).toBe('none');
   });
 
   it('不带 [test] 的收藏夹即使被勾选也不读、不写；新收藏夹名带 [test] 前缀；只叫 [test] 的不是候选', async () => {

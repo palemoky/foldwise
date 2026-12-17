@@ -29,6 +29,9 @@ import { BILI_UNDO_KEY } from './session';
 
 // ---- 正式构建和调试构建的差异 ----
 
+/** 一个收藏夹在这次整理里怎么对待：不参与 / 打散重新归类 / 保留为分类 */
+export type FolderRole = 'none' | 'pile' | 'category';
+
 export interface BiliPolicy {
   /** 收藏夹列表里给用户勾选的；生成时也只读通过它的 */
   listable(f: BiliFolder): boolean;
@@ -44,6 +47,8 @@ export interface BiliPolicy {
   displayTitle(f: BiliFolder): string;
   /** 面板上要显示的一行提示 */
   note?: string;
+  /** 列表里每个收藏夹一开始选中的处理方式。只有范围已经限死的调试构建才能不是 none */
+  defaultRole: FolderRole;
 }
 
 export const productionPolicy: BiliPolicy = {
@@ -51,6 +56,8 @@ export const productionPolicy: BiliPolicy = {
   writeScope: (ids) => selectedScope(ids),
   newFolderTitle: (name) => name,
   displayTitle: (f) => (f.isDefault ? '' : f.title),
+  // 列表里是账号的全部收藏夹，哪个该打散只有用户知道，不替用户选
+  defaultRole: 'none',
 };
 
 /** 调试构建登录的可能是真实账号：红线 7 要求只碰名字带 [test] 的收藏夹，所以范围和新名字都再收紧一层 */
@@ -59,7 +66,8 @@ export const devPolicy: BiliPolicy = {
   writeScope: (ids) => intersectScopes(selectedScope(ids), testScope),
   newFolderTitle: (name) => `[test] ${name}`,
   displayTitle: (f) => f.title.split('[test]').join('').trim(),
-  note: '调试构建：只列出名字带 [test] 的收藏夹',
+  note: '调试构建：只列出名字带 [test] 的收藏夹，默认都选「打散重新归类」',
+  defaultRole: 'pile',
 };
 
 export function policyForMode(mode: string): BiliPolicy {
